@@ -1,0 +1,8 @@
+[project]
+name = "beltonehackathon"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.13"
+dependencies = [
+    "robin-logistics-env>=3.3.0",
+]
