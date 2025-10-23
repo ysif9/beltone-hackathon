@@ -1,262 +1,42 @@
-#!/usr/bin/env python3
 """
-DRI (Decompose-Route-Improve) Solver for VRPTW
-Based on the algorithmic framework described in Solver.md
+Contestant solver for the Robin Logistics Environment.
 
-This solver implements a three-phase approach:
-1. Decomposition: Cluster customers using spatial-temporal-demand features
-2. Routing: Solve sub-VRPTWs independently
-3. Improvement: Apply local search to improve the combined solution
+Generates a valid solution using basic assignment and BFS-based routing.
 """
-
-from robin_logistics import LogisticsEnvironment
-from typing import Dict, List, Optional, Tuple, Set
-from collections import defaultdict, deque
-import math
 import heapq
+import math
+from collections import defaultdict
+from typing import Dict, List, Optional, Tuple
+
 import numpy as np
-from dataclasses import dataclass
+from robin_logistics import LogisticsEnvironment
+from sklearn.cluster import KMeans
 
 
-# ============================================================================
-# Core Data Structures
-# ============================================================================
-
-@dataclass
-class CustomerFeatures:
-    """Customer vertex representation with spatial, temporal, and demand features."""
-    customer_id: str
-    x: float  # longitude
-    y: float  # latitude
-    theta: float  # polar angle with respect to depot
-    e: float  # earliest time window (opening time)
-    l: float  # latest time window (closing time)
-    s: float  # service time
-    d: float  # demand (weight or volume)
-
-    def __init__(self, customer_id: str, x: float, y: float, theta: float,
-                 e: float = 0.0, l: float = float('inf'), s: float = 0.0, d: float = 0.0):
-        self.customer_id = customer_id
-        self.x = x
-        self.y = y
-        self.theta = theta
-        self.e = e
-        self.l = l
-        self.s = s
-        self.d = d
-
-
-# ============================================================================
-# Similarity Metrics
-# ============================================================================
-
-def calculate_euclidean_distance(x1: float, y1: float, x2: float, y2: float) -> float:
-    """Calculate Euclidean distance between two points."""
-    return math.sqrt((x2 - x1)**2 + (y2 - y1)**2)
-
-
-def calculate_polar_angle(x: float, y: float, depot_x: float, depot_y: float) -> float:
-    """Calculate polar coordinate angle θ with respect to depot.
-
-    Args:
-        x, y: Customer coordinates
-        depot_x, depot_y: Depot coordinates
-
-    Returns:
-        Angle in range (-π, π]
-    """
-    dx = x - depot_x
-    dy = y - depot_y
-
-    theta = math.atan2(dy, dx)
-
-    # Adjust range according to equation (9) in Solver.md
-    # θ ∈ (-π, 0) if y - y_w < 0
-    # θ ∈ [0, π] if y - y_w ≥ 0
-    return theta
-
-
-def calculate_spatial_similarity(feat_i: CustomerFeatures, feat_j: CustomerFeatures) -> float:
-    """Calculate spatial similarity S^s_{i,j} between two customers.
-
-    This is the base spatial distance that will be penalized by temporal and demand factors.
-    """
-    return calculate_euclidean_distance(feat_i.x, feat_i.y, feat_j.x, feat_j.y)
-
-
-def calculate_max_scheduling_flexibility(feat_i: CustomerFeatures, feat_j: CustomerFeatures,
-                                         travel_time: float) -> float:
-    """Calculate maximum scheduling flexibility f_{i,j} as defined in equation (11).
-
-    f_{i,j} = l_j - (e_i + s_i + t_{i,j})
-
-    Args:
-        feat_i: Features of customer i
-        feat_j: Features of customer j
-        travel_time: Travel time from i to j
-
-    Returns:
-        Maximum scheduling flexibility (can be negative if infeasible)
-    """
-    return feat_j.l - (feat_i.e + feat_i.s + travel_time)
-
-
-def calculate_min_waiting_time(feat_i: CustomerFeatures, feat_j: CustomerFeatures,
-                               travel_time: float) -> float:
-    """Calculate minimum waiting time h_{i,j} as defined in equation (12).
-
-    h_{i,j} = max{e_j - (l_i + s_i + t_{i,j}), 0}
-
-    Args:
-        feat_i: Features of customer i
-        feat_j: Features of customer j
-        travel_time: Travel time from i to j
-
-    Returns:
-        Minimum waiting time (non-negative)
-    """
-    return max(feat_j.e - (feat_i.l + feat_i.s + travel_time), 0.0)
-
-
-def calculate_std_distance(feat_i: CustomerFeatures, feat_j: CustomerFeatures,
-                          travel_time: float, vehicle_capacity: float,
-                          depot_time_window: float) -> float:
-    """Calculate Spatial-Temporal-Demand (STD) distance S^std_{i,j} as defined in equation (13).
-
-    S^std_{i,j} = S^s_{i,j} * (2 - (f_{i,j} - h_{i,j})/(l_w - e_w) + (d_i + d_j)/Q)
-
-    Args:
-        feat_i: Features of customer i
-        feat_j: Features of customer j
-        travel_time: Travel time from i to j
-        vehicle_capacity: Vehicle capacity Q
-        depot_time_window: Depot time window length (l_w - e_w)
-
-    Returns:
-        STD distance (penalized spatial distance)
-    """
-    spatial_dist = calculate_spatial_similarity(feat_i, feat_j)
-
-    f_ij = calculate_max_scheduling_flexibility(feat_i, feat_j, travel_time)
-    h_ij = calculate_min_waiting_time(feat_i, feat_j, travel_time)
-
-    # Temporal penalty
-    if depot_time_window > 0:
-        temporal_factor = (f_ij - h_ij) / depot_time_window
-    else:
-        temporal_factor = 0.0
-
-
-    # Capacity penalty
-    if vehicle_capacity > 0:
-        capacity_factor = (feat_i.d + feat_j.d) / vehicle_capacity
-    else:
-        capacity_factor = 0.0
-
-    # Apply penalization formula (13)
-    penalty = 2.0 - temporal_factor + capacity_factor
-
-    return spatial_dist * penalty
-
-
-def calculate_symmetric_std_distance(feat_i: CustomerFeatures, feat_j: CustomerFeatures,
-                                     travel_time_ij: float, travel_time_ji: float,
-                                     vehicle_capacity: float, depot_time_window: float) -> float:
-    """Calculate symmetric STD distance S̄^std_{i,j} as defined in equation (14).
-
-    S̄^std_{i,j} = min{S^std_{i,j}, S^std_{j,i}}
-
-    Takes the minimum to ensure the similarity measure represents the arc that
-    contributes best to the routing problem.
-    """
-    std_ij = calculate_std_distance(feat_i, feat_j, travel_time_ij, vehicle_capacity, depot_time_window)
-    std_ji = calculate_std_distance(feat_j, feat_i, travel_time_ji, vehicle_capacity, depot_time_window)
-
-    return min(std_ij, std_ji)
-
-
-# ============================================================================
-# Helper Functions for Environment Integration
-# ============================================================================
-
-def extract_customer_features(env: LogisticsEnvironment, order_id: str,
-                             depot_node_id: int) -> CustomerFeatures:
-    """Extract customer features from an order in the environment.
+def solver(env) -> Dict:
+    """Generate a simple, valid solution using the road network.
 
     Args:
         env: LogisticsEnvironment instance
-        order_id: Order ID
-        depot_node_id: Depot/warehouse node ID
 
     Returns:
-        CustomerFeatures object
+        A complete solution dict with routes and sequential steps.
     """
-    order = env.orders[order_id]
-    dest_node = env.nodes[order.destination.id]
-    depot_node = env.nodes[depot_node_id]
+    solution = {"routes": []}
 
-    # Calculate polar angle
-    theta = calculate_polar_angle(dest_node.lon, dest_node.lat,
-                                  depot_node.lon, depot_node.lat)
+    order_ids: List[str] = env.get_all_order_ids()
+    available_vehicle_ids: List[str] = env.get_available_vehicles()
+    # road_network = env.get_road_network_data()
+    # adjacency_list = road_network.get("adjacency_list", {})
+    warehouses = env.warehouses
+    print(warehouses)
 
-    # Calculate total demand (weight)
-    total_weight = 0.0
-    total_volume = 0.0
-    for sku_id, quantity in order.requested_items.items():
-        sku = env.skus[sku_id]
-        total_weight += sku.weight * quantity
-        total_volume += sku.volume * quantity
-
-    # For now, use weight as demand; could also use volume or combined metric
-    demand = total_weight
-
-    # Time windows - using simplified approach (can be extended)
-    # For this implementation, we'll use default values since the environment
-    # doesn't explicitly provide time windows
-    e = 0.0  # earliest time
-    l = 24.0 * 3600.0  # latest time (24 hours in seconds)
-    s = 300.0  # service time (5 minutes in seconds)
-
-    return CustomerFeatures(
-        customer_id=order_id,
-        x=dest_node.lon,
-        y=dest_node.lat,
-        theta=theta,
-        e=e,
-        l=l,
-        s=s,
-        d=demand
-    )
+    return solution
 
 
-def get_travel_time(env: LogisticsEnvironment, node_i: int, node_j: int,
-                   avg_speed_kmh: float = 50.0) -> float:
-    """Estimate travel time between two nodes.
-
-    Args:
-        env: LogisticsEnvironment instance
-        node_i: Starting node ID
-        node_j: Ending node ID
-        avg_speed_kmh: Average speed in km/h
-
-    Returns:
-        Travel time in seconds
-    """
-    distance_km = env.get_distance(node_i, node_j)
-    if distance_km is None:
-        # Fallback to Euclidean distance
-        node1 = env.nodes[node_i]
-        node2 = env.nodes[node_j]
-        # Approximate conversion: 1 degree ≈ 111 km
-        distance_km = calculate_euclidean_distance(node1.lon, node1.lat,
-                                                   node2.lon, node2.lat) * 111.0
-
-    # Convert to time in seconds
-    travel_time_hours = distance_km / avg_speed_kmh
-    travel_time_seconds = travel_time_hours * 3600.0
-
-    return travel_time_seconds
-
+# ============================================================================
+# Helper Functions
+# ============================================================================
 
 def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int, end_node: int) -> Optional[List[int]]:
     """Find shortest path between two nodes using Dijkstra's algorithm.
@@ -316,7 +96,7 @@ def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int, end_node:
                 # Fallback to Euclidean distance
                 node1 = env.nodes[current_node]
                 node2 = env.nodes[neighbor]
-                edge_distance = math.sqrt((node2.lat - node1.lat)**2 + (node2.lon - node1.lon)**2)
+                edge_distance = math.sqrt((node2.lat - node1.lat) ** 2 + (node2.lon - node1.lon) ** 2)
 
             new_distance = current_distance + edge_distance
 
@@ -330,373 +110,16 @@ def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int, end_node:
     return None
 
 
-
-# ============================================================================
-# Decomposition Phase: Clustering Algorithms
-# ============================================================================
-
-def k_medoids_clustering(customer_features: Dict[str, CustomerFeatures],
-                        similarity_matrix: Dict[Tuple[str, str], float],
-                        q: int, max_iterations: int = 100) -> Dict[str, List[str]]:
-    """K-medoids clustering algorithm as described in Algorithm 1.
-
-    Minimizes the sum of distances from customers to their cluster medoid.
+def calculate_order_weight_volume(env, order_id: str) -> Tuple[float, float]:
+    """Calculate total weight and volume for an order.
 
     Args:
-        customer_features: Dict mapping customer_id to CustomerFeatures
-        similarity_matrix: Precomputed symmetric STD distances
-        q: Number of clusters
-        max_iterations: Maximum number of iterations
+        env: LogisticsEnvironment instance
+        order_id: Order ID
 
     Returns:
-        Dict mapping cluster_id to list of customer_ids
+        Tuple of (total_weight, total_volume)
     """
-    customer_ids = list(customer_features.keys())
-    n = len(customer_ids)
-
-    if q >= n:
-        # Each customer in its own cluster
-        return {f"cluster_{i}": [cid] for i, cid in enumerate(customer_ids)}
-
-    # Step 1: Initialize medoids using equation (16)
-    # Calculate v_i for each customer (similarity to all others)
-    # v_i = Σ(j∈Vc) S^std(i,j) / Σ(l∈Vc) S^std(j,l)
-    # Select customers with LOWEST v_i (most similar = smallest total distance)
-
-    # Calculate denominator once (sum of all pairwise distances)
-    denominator = sum(similarity_matrix.get((j, l), similarity_matrix.get((l, j), float('inf')))
-                     for j in customer_ids for l in customer_ids if j != l)
-
-    v_scores = {}
-    for i in customer_ids:
-        # Sum of STD distances from i to all others
-        numerator = sum(similarity_matrix.get((i, j), similarity_matrix.get((j, i), float('inf')))
-                       for j in customer_ids if j != i)
-
-        v_scores[i] = numerator / denominator if denominator > 0 else 0.0
-
-    # Select q customers with LOWEST v_i as initial medoids (most similar to all others)
-    medoids = sorted(customer_ids, key=lambda x: v_scores[x])[:q]
-
-    # Iterative refinement
-    for iteration in range(max_iterations):
-        # Step 2: Assign customers to nearest medoid
-        clusters = {medoid: [] for medoid in medoids}
-
-        for customer_id in customer_ids:
-            # Find nearest medoid
-            min_dist = float('inf')
-            nearest_medoid = medoids[0]
-
-            for medoid in medoids:
-                dist = similarity_matrix.get((customer_id, medoid),
-                                            similarity_matrix.get((medoid, customer_id), float('inf')))
-                if dist < min_dist:
-                    min_dist = dist
-                    nearest_medoid = medoid
-
-            clusters[nearest_medoid].append(customer_id)
-
-        # Step 3: Update medoids using equation (17)
-        new_medoids = []
-        for medoid in medoids:
-            cluster_members = clusters[medoid]
-            if not cluster_members:
-                new_medoids.append(medoid)
-                continue
-
-            # Find customer in cluster that minimizes sum of distances to others
-            min_sum = float('inf')
-            best_medoid = medoid
-
-            for candidate in cluster_members:
-                dist_sum = sum(similarity_matrix.get((candidate, other),
-                                                    similarity_matrix.get((other, candidate), 0.0))
-                              for other in cluster_members if other != candidate)
-
-                if dist_sum < min_sum:
-                    min_sum = dist_sum
-                    best_medoid = candidate
-
-            new_medoids.append(best_medoid)
-
-        # Check for convergence
-        if set(new_medoids) == set(medoids):
-            break
-
-        medoids = new_medoids
-
-    # Return final clusters with string keys
-    result = {}
-    for idx, medoid in enumerate(medoids):
-        result[f"cluster_{idx}"] = clusters[medoid]
-
-    return result
-
-
-def fuzzy_c_medoids_clustering(customer_features: Dict[str, CustomerFeatures],
-                               similarity_matrix: Dict[Tuple[str, str], float],
-                               q: int, kappa: float = 2.0, epsilon: float = 0.001,
-                               max_iterations: int = 100) -> Tuple[Dict[str, List[str]], np.ndarray]:
-    """Fuzzy c-medoids clustering algorithm as described in Algorithm 2.
-
-    Performs soft assignment of customers to clusters using membership degrees.
-
-    Args:
-        customer_features: Dict mapping customer_id to CustomerFeatures
-        similarity_matrix: Precomputed symmetric STD distances
-        q: Number of clusters
-        kappa: Fuzziness parameter (κ). For κ ≃ 1, hard assignment. Default: 2.0
-        epsilon: Convergence threshold (ϵ) for membership matrix changes
-        max_iterations: Maximum number of iterations
-
-    Returns:
-        Tuple of:
-        - Dict mapping cluster_id to list of customer_ids (hard assignment for routing)
-        - Membership matrix U (n x q) where U[i,p] = µ_{i,V_p}
-    """
-    customer_ids = list(customer_features.keys())
-    n = len(customer_ids)
-
-    if q >= n:
-        # Each customer in its own cluster
-        clusters = {f"cluster_{i}": [cid] for i, cid in enumerate(customer_ids)}
-        U = np.eye(n, q)
-        return clusters, U
-
-    # Step 1: Initialize membership matrix U^0 with random values
-    # Constraints: Σ_p µ_{i,V_p} = 1 for all i (equation 20)
-    U = np.random.rand(n, q)
-    # Normalize rows to sum to 1
-    U = U / U.sum(axis=1, keepdims=True)
-
-    # Initialize medoids randomly
-    medoid_indices = np.random.choice(n, q, replace=False)
-    medoids = [customer_ids[i] for i in medoid_indices]
-
-    # Iterative refinement
-    for iteration in range(max_iterations):
-        U_prev = U.copy()
-
-        # Step 3: Calculate cluster feature vectors τ_p (weighted average of customer features)
-        # τ_p = Σ_{i=1}^n µ_{i,V_p}^κ · τ_i
-        cluster_features = []
-        for p in range(q):
-            # Weighted sum of customer features
-            weighted_x = sum(U[i, p]**kappa * customer_features[customer_ids[i]].x
-                           for i in range(n))
-            weighted_y = sum(U[i, p]**kappa * customer_features[customer_ids[i]].y
-                           for i in range(n))
-            weighted_theta = sum(U[i, p]**kappa * customer_features[customer_ids[i]].theta
-                               for i in range(n))
-            weighted_e = sum(U[i, p]**kappa * customer_features[customer_ids[i]].e
-                           for i in range(n))
-            weighted_l = sum(U[i, p]**kappa * customer_features[customer_ids[i]].l
-                           for i in range(n))
-            weighted_s = sum(U[i, p]**kappa * customer_features[customer_ids[i]].s
-                           for i in range(n))
-            weighted_d = sum(U[i, p]**kappa * customer_features[customer_ids[i]].d
-                           for i in range(n))
-
-            # Normalize by sum of memberships
-            membership_sum = sum(U[i, p]**kappa for i in range(n))
-            if membership_sum > 0:
-                cluster_features.append(CustomerFeatures(
-                    customer_id=f"cluster_{p}_centroid",
-                    x=weighted_x / membership_sum,
-                    y=weighted_y / membership_sum,
-                    theta=weighted_theta / membership_sum,
-                    e=weighted_e / membership_sum,
-                    l=weighted_l / membership_sum,
-                    s=weighted_s / membership_sum,
-                    d=weighted_d / membership_sum
-                ))
-            else:
-                # Fallback to random customer
-                cluster_features.append(customer_features[customer_ids[0]])
-
-        # Step 4: Update medoids - select customer most similar to cluster feature vector
-        # m_p = arg min_{i∈V_c} S^std(i, τ_p)
-        new_medoids = []
-        for p in range(q):
-            min_dist = float('inf')
-            best_medoid = medoids[p]
-
-            for customer_id in customer_ids:
-                # Calculate STD distance between customer and cluster centroid
-                # Use simplified spatial distance as proxy since we don't have exact STD to centroid
-                feat_i = customer_features[customer_id]
-                feat_p = cluster_features[p]
-
-                # Spatial distance component
-                spatial_dist = calculate_euclidean_distance(feat_i.x, feat_i.y, feat_p.x, feat_p.y)
-
-                # Temporal component (difference in time windows)
-                temporal_dist = abs(feat_i.e - feat_p.e) + abs(feat_i.l - feat_p.l)
-
-                # Demand component
-                demand_dist = abs(feat_i.d - feat_p.d)
-
-                # Combined distance (simplified STD)
-                dist = spatial_dist + 0.1 * temporal_dist + 0.1 * demand_dist
-
-                if dist < min_dist:
-                    min_dist = dist
-                    best_medoid = customer_id
-
-            new_medoids.append(best_medoid)
-
-        medoids = new_medoids
-
-        # Step 5: Update membership degrees µ_{i,V_p} following equation (18)
-        # µ_{i,V_p} = 1 / Σ_{g=1}^q (S^std(i,m_p) / S^std(i,m_g))^(2/(κ-1))
-        for i, customer_id in enumerate(customer_ids):
-            for p in range(q):
-                # Get distance from customer i to medoid p
-                dist_ip = similarity_matrix.get((customer_id, medoids[p]),
-                                               similarity_matrix.get((medoids[p], customer_id), 1e-10))
-
-                # Avoid division by zero
-                if dist_ip < 1e-10:
-                    dist_ip = 1e-10
-
-                # Calculate denominator: sum over all clusters
-                denominator = 0.0
-                for g in range(q):
-                    dist_ig = similarity_matrix.get((customer_id, medoids[g]),
-                                                   similarity_matrix.get((medoids[g], customer_id), 1e-10))
-                    if dist_ig < 1e-10:
-                        dist_ig = 1e-10
-
-                    # (S^std(i,m_p) / S^std(i,m_g))^(2/(κ-1))
-                    exponent = 2.0 / (kappa - 1.0) if kappa != 1.0 else 2.0
-                    denominator += (dist_ip / dist_ig) ** exponent
-
-                # µ_{i,V_p} = 1 / denominator
-                U[i, p] = 1.0 / denominator if denominator > 0 else 1.0 / q
-
-        # Normalize rows to ensure Σ_p µ_{i,V_p} = 1 (equation 20)
-        U = U / U.sum(axis=1, keepdims=True)
-
-        # Check convergence: ||U^r - U^(r-1)|| < ε
-        change = np.abs(U - U_prev).max()
-        if change < epsilon:
-            break
-
-    # Convert soft assignment to hard assignment for routing phase
-    # Assign each customer to cluster with highest membership (equation: p* = arg max_p µ_{i,V_p})
-    clusters = {f"cluster_{p}": [] for p in range(q)}
-    for i, customer_id in enumerate(customer_ids):
-        best_cluster = np.argmax(U[i, :])
-        clusters[f"cluster_{best_cluster}"].append(customer_id)
-
-    return clusters, U
-
-
-def agglomerative_clustering(customer_features: Dict[str, CustomerFeatures],
-                            similarity_matrix: Dict[Tuple[str, str], float],
-                            q: int, linkage: str = 'single') -> Dict[str, List[str]]:
-    """Agglomerative hierarchical clustering as described in Algorithm 3.
-
-    Bottom-up approach that iteratively merges most similar clusters.
-
-    Args:
-        customer_features: Dict mapping customer_id to CustomerFeatures
-        similarity_matrix: Precomputed symmetric STD distances
-        q: Number of clusters
-        linkage: Linkage method ('single', 'complete', or 'average')
-
-    Returns:
-        Dict mapping cluster_id to list of customer_ids
-    """
-    customer_ids = list(customer_features.keys())
-    n = len(customer_ids)
-
-    if q >= n:
-        return {f"cluster_{i}": [cid] for i, cid in enumerate(customer_ids)}
-
-    # Initialize: each customer is its own cluster
-    clusters = {i: [cid] for i, cid in enumerate(customer_ids)}
-
-    # Iteratively merge clusters until we have q clusters
-    while len(clusters) > q:
-        # Find pair of clusters with minimum distance
-        min_dist = float('inf')
-        merge_pair = None
-
-        cluster_ids = list(clusters.keys())
-        for i in range(len(cluster_ids)):
-            for j in range(i + 1, len(cluster_ids)):
-                cid_i = cluster_ids[i]
-                cid_j = cluster_ids[j]
-
-                # Calculate cluster distance based on linkage method
-                dist = calculate_cluster_distance(clusters[cid_i], clusters[cid_j],
-                                                 similarity_matrix, linkage)
-
-                if dist < min_dist:
-                    min_dist = dist
-                    merge_pair = (cid_i, cid_j)
-
-        if merge_pair is None:
-            break
-
-        # Merge the two closest clusters
-        cid_i, cid_j = merge_pair
-        clusters[cid_i].extend(clusters[cid_j])
-        del clusters[cid_j]
-
-    # Return with string keys
-    result = {}
-    for idx, (_, members) in enumerate(clusters.items()):
-        result[f"cluster_{idx}"] = members
-
-    return result
-
-
-def calculate_cluster_distance(cluster_i: List[str], cluster_j: List[str],
-                               similarity_matrix: Dict[Tuple[str, str], float],
-                               linkage: str) -> float:
-    """Calculate distance between two clusters based on linkage method.
-
-    Args:
-        cluster_i: List of customer IDs in cluster i
-        cluster_j: List of customer IDs in cluster j
-        similarity_matrix: Precomputed symmetric STD distances
-        linkage: 'single', 'complete', or 'average'
-
-    Returns:
-        Distance between clusters
-    """
-    distances = []
-    for i in cluster_i:
-        for j in cluster_j:
-            dist = similarity_matrix.get((i, j), similarity_matrix.get((j, i), float('inf')))
-            distances.append(dist)
-
-    if not distances:
-        return float('inf')
-
-    if linkage == 'single':
-        # Minimum distance (equation 24)
-        return min(distances)
-    elif linkage == 'complete':
-        # Maximum distance (equation 25)
-        return max(distances)
-    elif linkage == 'average':
-        # Average distance (equation 26)
-        return sum(distances) / len(distances)
-    else:
-        raise ValueError(f"Unknown linkage method: {linkage}")
-
-
-
-# ============================================================================
-# Routing Phase: Solve Sub-VRPTWs
-# ============================================================================
-
-def calculate_order_weight_volume(env: LogisticsEnvironment, order_id: str) -> Tuple[float, float]:
-    """Calculate total weight and volume for an order."""
     order = env.orders[order_id]
     total_weight = 0.0
     total_volume = 0.0
@@ -709,12 +132,250 @@ def calculate_order_weight_volume(env: LogisticsEnvironment, order_id: str) -> T
     return total_weight, total_volume
 
 
-def allocate_orders_to_warehouses(env: LogisticsEnvironment, order_ids: List[str]) -> Dict[str, str]:
-    """Allocate orders to warehouses based on inventory and distance."""
+def can_vehicle_handle_order(env, vehicle_id: str, order_id: str) -> bool:
+    """Check if a vehicle can handle an order based on capacity.
+
+    Args:
+        env: LogisticsEnvironment instance
+        vehicle_id: Vehicle ID
+        order_id: Order ID
+
+    Returns:
+        True if vehicle can handle the order
+    """
+    vehicle = env.get_vehicle_by_id(vehicle_id)
+    order_weight, order_volume = calculate_order_weight_volume(env, order_id)
+
+    return (order_weight <= vehicle.capacity_weight and
+            order_volume <= vehicle.capacity_volume)
+
+
+# ============================================================================
+# Binary Tree K-Means Clustering (from improvement.md)
+# ============================================================================
+
+# Global variables for traverse function
+_cluster_counter = 0
+_cluster_list = []
+_cluster_table = []
+
+
+class BinaryTreeNode:
+    """Binary Tree Node for K-Means Clustering with volume constraints.
+
+    Implements Algorithm 1 (BT-Insert) from improvement.md.
+    """
+
+    def __init__(self, data: List[str], env, volume_constraint: float = 2.8):
+        """Initialize a binary tree node with order data.
+
+        Args:
+            data: List of order IDs
+            env: LogisticsEnvironment instance
+            volume_constraint: Maximum volume in m³ for a cluster (default 2.8)
+        """
+        self.left = None
+        self.right = None
+        self.data = data
+        self.env = env
+        self.volume_constraint = volume_constraint
+        self.branch = None
+        self.vol_cbm_branch = None
+        self.weight_branch = None
+
+        if len(data) > 1:
+            # Perform clustering and create branches
+            self.branch, self.vol_cbm_branch, self.weight_branch = self._cluster_func(data)
+            self._insert_func(self.branch, self.vol_cbm_branch, self.weight_branch)
+
+    def _cluster_func(self, order_ids: List[str]) -> Tuple[List[List[str]], List[float], List[float]]:
+        """Perform K-Means clustering on orders with k=2.
+
+        Args:
+            order_ids: List of order IDs to cluster
+
+        Returns:
+            Tuple of (branch clusters, volumes per cluster, weights per cluster)
+        """
+        # Extract order locations (lat, lon) for clustering
+        locations = []
+        for order_id in order_ids:
+            order = self.env.orders[order_id]
+            node = self.env.nodes[order.destination.id]
+            locations.append([node.lat, node.lon])
+
+        locations_array = np.array(locations)
+
+        # Perform K-Means clustering with k=2 and random_state=0
+        kmeans = KMeans(n_clusters=2, random_state=0, n_init=10)
+        labels = kmeans.fit_predict(locations_array)
+
+        # Split orders into two clusters
+        cluster_0 = [order_ids[i] for i in range(len(order_ids)) if labels[i] == 0]
+        cluster_1 = [order_ids[i] for i in range(len(order_ids)) if labels[i] == 1]
+
+        branch = [cluster_0, cluster_1]
+
+        # Calculate volume and weight for each cluster
+        vol_cbm_branch = []
+        weight_branch = []
+
+        for cluster in branch:
+            total_volume = 0.0
+            total_weight = 0.0
+            for order_id in cluster:
+                weight, volume = calculate_order_weight_volume(self.env, order_id)
+                total_volume += volume
+                total_weight += weight
+            vol_cbm_branch.append(total_volume)
+            weight_branch.append(total_weight)
+
+        return branch, vol_cbm_branch, weight_branch
+
+    def _insert_func(self, branch: List[List[str]], vol_cbm_branch: List[float],
+                     weight_branch: List[float]):
+        """Insert function that recursively creates tree nodes based on volume constraints.
+
+        Implements the INSERT_FUNC from Algorithm 1 in improvement.md.
+
+        Args:
+            branch: List of two clusters (cluster_0, cluster_1)
+            vol_cbm_branch: List of volumes for each cluster
+            weight_branch: List of weights for each cluster
+        """
+        # Check if both clusters exceed the volume constraint
+        if max(vol_cbm_branch[0], vol_cbm_branch[1]) <= self.volume_constraint:
+            # Both clusters are within constraint, no need to split further
+            return
+
+        # Check cluster 0
+        if vol_cbm_branch[0] <= self.volume_constraint:
+            # Cluster 0 is within constraint, don't split it
+            pass
+        else:
+            # Cluster 0 exceeds constraint, create left child
+            if len(branch[0]) > 1:
+                self.left = BinaryTreeNode(branch[0], self.env, self.volume_constraint)
+
+        # Check cluster 1
+        if vol_cbm_branch[1] <= self.volume_constraint:
+            # Cluster 1 is within constraint, don't split it
+            pass
+        else:
+            # Cluster 1 exceeds constraint, create right child
+            if len(branch[1]) > 1:
+                self.right = BinaryTreeNode(branch[1], self.env, self.volume_constraint)
+
+
+def traverse_tree(node: Optional[BinaryTreeNode]) -> int:
+    """Traverse the binary tree and collect valid clusters.
+
+    Implements Algorithm 2 (Traverse-Node) from improvement.md.
+
+    Args:
+        node: BinaryTreeNode to traverse
+
+    Returns:
+        Number of leaf nodes traversed
+    """
+    global _cluster_counter, _cluster_list, _cluster_table
+
+    if node is None:
+        return 0
+
+    # Try to collect clusters that meet the volume constraint
+    try:
+        if node.vol_cbm_branch is not None:
+            # Check cluster 0
+            if node.vol_cbm_branch[0] <= node.volume_constraint:
+                _cluster_counter += 1
+                _cluster_list.append(_cluster_counter)
+                _cluster_table.append(node.branch[0])
+
+            # Check cluster 1
+            if node.vol_cbm_branch[1] <= node.volume_constraint:
+                _cluster_counter += 1
+                _cluster_list.append(_cluster_counter)
+                _cluster_table.append(node.branch[1])
+    except (AttributeError, IndexError, TypeError):
+        pass
+
+    # Check if this is a leaf node
+    if node.left is None and node.right is None:
+        return 1
+
+    # Recursively traverse left and right subtrees
+    return traverse_tree(node.left) + traverse_tree(node.right)
+
+
+def binary_tree_kmeans_clustering(env, order_ids: List[str],
+                                  volume_constraint: float = 2.8) -> List[List[str]]:
+    """Perform binary tree K-Means clustering on orders with volume constraints.
+
+    Args:
+        env: LogisticsEnvironment instance
+        order_ids: List of order IDs to cluster
+        volume_constraint: Maximum volume in m³ for a cluster (default 2.8)
+
+    Returns:
+        List of order clusters, each satisfying the volume constraint
+    """
+    global _cluster_counter, _cluster_list, _cluster_table
+
+    # Reset global variables
+    _cluster_counter = 0
+    _cluster_list = []
+    _cluster_table = []
+
+    if len(order_ids) == 0:
+        return []
+
+    if len(order_ids) == 1:
+        return [order_ids]
+
+    # Create the binary tree
+    root = BinaryTreeNode(order_ids, env, volume_constraint)
+
+    # Traverse the tree to collect valid clusters
+    traverse_tree(root)
+
+    # Return the collected clusters
+    return _cluster_table if _cluster_table else [order_ids]
+
+
+# ============================================================================
+# Phase 1: Order-to-Warehouse Allocation
+# ============================================================================
+
+def calculate_euclidean_distance(node1, node2) -> float:
+    """Calculate Euclidean distance between two nodes using lat/lon.
+
+    Args:
+        node1: First node with lat/lon attributes
+        node2: Second node with lat/lon attributes
+
+    Returns:
+        Euclidean distance
+    """
+    return math.sqrt((node2.lat - node1.lat) ** 2 + (node2.lon - node1.lon) ** 2)
+
+
+def allocate_orders_to_warehouses(env) -> Dict[str, str]:
+    """Allocate each order to the most suitable warehouse.
+
+    Prefers warehouses that:
+    1. Have all required SKUs in stock
+    2. Are closest to the order destination
+
+    Args:
+        env: LogisticsEnvironment instance
+
+    Returns:
+        Dict mapping order_id to warehouse_id
+    """
     order_allocations = {}
 
-    for order_id in order_ids:
-        order = env.orders[order_id]
+    for order_id, order in env.orders.items():
         best_warehouse = None
         best_score = float('inf')
 
@@ -729,17 +390,16 @@ def allocate_orders_to_warehouses(env: LogisticsEnvironment, order_ids: List[str
             if not has_all_skus:
                 continue
 
-            # Calculate distance from warehouse to order destination
+            # Calculate Euclidean distance from warehouse to order destination
             warehouse_node = env.nodes[warehouse.location.id]
             order_node = env.nodes[order.destination.id]
-            distance = calculate_euclidean_distance(warehouse_node.lon, warehouse_node.lat,
-                                                   order_node.lon, order_node.lat)
+            distance = calculate_euclidean_distance(warehouse_node, order_node)
 
             if distance < best_score:
                 best_score = distance
                 best_warehouse = warehouse_id
 
-        # Fallback: find closest warehouse with at least some SKUs
+        # If no warehouse has all SKUs, find closest warehouse with at least some SKUs
         if best_warehouse is None:
             for warehouse_id, warehouse in env.warehouses.items():
                 has_some_skus = any(
@@ -750,8 +410,7 @@ def allocate_orders_to_warehouses(env: LogisticsEnvironment, order_ids: List[str
                 if has_some_skus:
                     warehouse_node = env.nodes[warehouse.location.id]
                     order_node = env.nodes[order.destination.id]
-                    distance = calculate_euclidean_distance(warehouse_node.lon, warehouse_node.lat,
-                                                           order_node.lon, order_node.lat)
+                    distance = calculate_euclidean_distance(warehouse_node, order_node)
 
                     if distance < best_score:
                         best_score = distance
@@ -763,14 +422,68 @@ def allocate_orders_to_warehouses(env: LogisticsEnvironment, order_ids: List[str
     return order_allocations
 
 
-def build_route_for_cluster(env: LogisticsEnvironment, cluster_orders: List[str],
-                           warehouse_id: str, vehicle_id: str,
-                           adjacency_list: Dict) -> Optional[Dict]:
-    """Build a route for a vehicle to deliver orders in a cluster.
+# ============================================================================
+# Phase 2: Cluster Orders by Warehouse
+# ============================================================================
 
-    Uses nearest-neighbor heuristic for ordering deliveries.
+
+def cluster_orders_by_warehouse_with_binary_tree(env, order_allocations: Dict[str, str],
+                                                 volume_constraint: float = 2.8) -> Dict[str, List[List[str]]]:
+    """Group orders by warehouse and apply binary tree K-Means clustering.
+
+    This function implements the optimization technique from improvement.md:
+    - First groups orders by warehouse
+    - Then applies binary tree K-Means clustering to each warehouse's orders
+    - Ensures each cluster satisfies the volume constraint
+
+    Args:
+        env: LogisticsEnvironment instance
+        order_allocations: Dict mapping order_id to warehouse_id
+        volume_constraint: Maximum volume in m³ for a cluster (default 2.8)
+
+    Returns:
+        Dict mapping warehouse_id to list of order clusters
     """
-    if not cluster_orders:
+    warehouse_order_clusters = defaultdict(list)
+
+    # First, group orders by warehouse
+    warehouse_orders = defaultdict(list)
+    for order_id, warehouse_id in order_allocations.items():
+        warehouse_orders[warehouse_id].append(order_id)
+
+    # Apply binary tree K-Means clustering to each warehouse's orders
+    for warehouse_id, order_ids in warehouse_orders.items():
+        if len(order_ids) == 0:
+            continue
+
+        # Apply binary tree K-Means clustering with volume constraints
+        clusters = binary_tree_kmeans_clustering(env, order_ids, volume_constraint)
+        warehouse_order_clusters[warehouse_id] = clusters
+
+    return dict(warehouse_order_clusters)
+
+
+# ============================================================================
+# Phase 3: Route Construction
+# ============================================================================
+
+def build_route_for_orders(env, vehicle_id: str, order_ids: List[str], warehouse_id: str,
+                           adjacency_list: Dict) -> Optional[Dict]:
+    """Build a route for a vehicle to deliver a set of orders.
+
+    Uses nearest-neighbor heuristic to order deliveries.
+
+    Args:
+        env: LogisticsEnvironment instance
+        vehicle_id: Vehicle ID
+        order_ids: List of order IDs to deliver
+        warehouse_id: Home warehouse ID
+        adjacency_list: Road network adjacency list
+
+    Returns:
+        Route dict with vehicle_id and steps, or None if route cannot be built
+    """
+    if not order_ids:
         return None
 
     vehicle = env.get_vehicle_by_id(vehicle_id)
@@ -782,71 +495,89 @@ def build_route_for_cluster(env: LogisticsEnvironment, cluster_orders: List[str]
     total_volume = 0.0
     items_to_pickup = defaultdict(int)
 
-    for order_id in cluster_orders:
+    for order_id in order_ids:
         order_weight, order_volume = calculate_order_weight_volume(env, order_id)
         total_weight += order_weight
         total_volume += order_volume
 
+        # Collect all SKUs needed
         order = env.orders[order_id]
         for sku_id, quantity in order.requested_items.items():
             items_to_pickup[sku_id] += quantity
 
     # Check if vehicle can handle the load
     if total_weight > vehicle.capacity_weight or total_volume > vehicle.capacity_volume:
-        return None
+        # Try to split orders if there are multiple
+        if len(order_ids) > 1:
+            # Return None to indicate this batch is too large
+            return None
+        else:
+            # Single order too large for vehicle
+            return None
 
     # Check if warehouse has all required items
     for sku_id, quantity in items_to_pickup.items():
         if warehouse.inventory.get(sku_id, 0) < quantity:
+            # Not enough inventory
             return None
 
-    # Build delivery sequence using nearest-neighbor
+    # Build the route using nearest-neighbor
+    # First, determine the order of deliveries
     delivery_sequence = []
-    remaining_orders = cluster_orders.copy()
+    remaining_orders = order_ids.copy()
     current_node_id = warehouse_node
 
     while remaining_orders:
+        # Find nearest unvisited order using Euclidean distance
         nearest_order = None
         nearest_distance = float('inf')
+
         current_node_obj = env.nodes[current_node_id]
 
         for order_id in remaining_orders:
             order = env.orders[order_id]
             order_node_obj = env.nodes[order.destination.id]
-            distance = calculate_euclidean_distance(current_node_obj.lon, current_node_obj.lat,
-                                                   order_node_obj.lon, order_node_obj.lat)
+            distance = calculate_euclidean_distance(current_node_obj, order_node_obj)
 
             if distance < nearest_distance:
                 nearest_distance = distance
                 nearest_order = order_id
 
         if nearest_order is None:
+            # Cannot find any remaining order (shouldn't happen)
             return None
 
         delivery_sequence.append(nearest_order)
         remaining_orders.remove(nearest_order)
         current_node_id = env.orders[nearest_order].destination.id
 
-    # Build route with pathfinding
+    # Now build the actual route with proper pathfinding
     steps = []
-    route_nodes = [warehouse_node]
+    route_nodes = [warehouse_node]  # Start at warehouse
 
+    # Add all delivery destinations
     for order_id in delivery_sequence:
         order = env.orders[order_id]
         route_nodes.append(order.destination.id)
 
-    route_nodes.append(warehouse_node)  # Return to warehouse
+    # Return to warehouse
+    route_nodes.append(warehouse_node)
 
     # Build steps with pathfinding between consecutive nodes
     for i in range(len(route_nodes) - 1):
         start_node = route_nodes[i]
         end_node = route_nodes[i + 1]
 
-        path = dijkstra_shortest_path(env,adjacency_list, start_node, end_node)
+        # Find path between start and end using Dijkstra's algorithm
+        path = dijkstra_shortest_path(env, adjacency_list, start_node, end_node)
+
         if path is None:
+            # No path found - route is invalid
             return None
 
+        # Add steps for this segment
         for j, node_id in enumerate(path):
+            # Determine what operations happen at this node
             pickups = []
             deliveries = []
             unloads = []
@@ -867,7 +598,7 @@ def build_route_for_cluster(env: LogisticsEnvironment, cluster_orders: List[str]
                     for sku_id, quantity in order.requested_items.items()
                 ]
 
-            # Add step or merge with last step
+            # Only add step if it's not a duplicate of the last step
             if not steps or steps[-1]['node_id'] != node_id:
                 steps.append({
                     'node_id': node_id,
@@ -876,9 +607,23 @@ def build_route_for_cluster(env: LogisticsEnvironment, cluster_orders: List[str]
                     'unloads': unloads
                 })
             elif pickups or deliveries or unloads:
+                # Same node but has operations - merge with last step
                 steps[-1]['pickups'].extend(pickups)
                 steps[-1]['deliveries'].extend(deliveries)
                 steps[-1]['unloads'].extend(unloads)
+
+    # Calculate total route distance
+    route_nodes = [step['node_id'] for step in steps]
+    total_distance = env.get_route_distance(route_nodes)
+
+    # Check if route exceeds vehicle's max distance
+    if total_distance and vehicle.max_distance and total_distance > vehicle.max_distance:
+        # Route too long, try to split if multiple orders
+        if len(order_ids) > 1:
+            return None
+        else:
+            # Single order but route too long - still return it as best effort
+            pass
 
     return {
         'vehicle_id': vehicle_id,
@@ -886,232 +631,146 @@ def build_route_for_cluster(env: LogisticsEnvironment, cluster_orders: List[str]
     }
 
 
-
-# ============================================================================
-# Main DRI Solver
-# ============================================================================
-
-def dri_solver(env: LogisticsEnvironment, num_clusters: int = 5,
-              clustering_method: str = 'k-medoids') -> Dict:
-    """DRI (Decompose-Route-Improve) solver for VRPTW.
-
-    Implements the three-phase approach:
-    1. Decomposition: Cluster customers using STD similarity metric
-    2. Routing: Solve sub-VRPTWs independently
-    3. Improvement: Apply local search (simplified for initial implementation)
+def assign_vehicles_to_orders(env, warehouse_id: str, order_ids: List[str],
+                              adjacency_list: Dict) -> List[Dict]:
+    """Assign vehicles from a warehouse to deliver orders.
 
     Args:
         env: LogisticsEnvironment instance
-        num_clusters: Number of clusters (q parameter)
-        clustering_method: 'k-medoids', 'fuzzy-c-medoids', or 'agglomerative'
+        warehouse_id: Warehouse ID
+        order_ids: List of order IDs to deliver
+        adjacency_list: Road network adjacency list
 
     Returns:
-        Solution dict with routes
+        List of route dicts
     """
-    print(f"Starting DRI solver with {clustering_method} clustering...")
+    routes = []
+    warehouse = env.warehouses[warehouse_id]
+    available_vehicles = [v for v in warehouse.vehicles]
+    remaining_orders = order_ids.copy()
 
-    # Get all orders
-    order_ids = env.get_all_order_ids()
-    if not order_ids:
-        return {"routes": []}
+    # Sort vehicles by capacity (largest first) for better utilization
+    available_vehicles.sort(key=lambda v: v.capacity_weight, reverse=True)
+
+    for vehicle in available_vehicles:
+        if not remaining_orders:
+            break
+
+        # Try to assign as many orders as possible to this vehicle
+        vehicle_orders = []
+
+        for order_id in remaining_orders[:]:
+            # Check if vehicle can handle this order
+            if can_vehicle_handle_order(env, vehicle.id, order_id):
+                # Try adding this order to the vehicle's batch
+                test_batch = vehicle_orders + [order_id]
+
+                # Calculate total capacity needed for this batch
+                total_weight = 0.0
+                total_volume = 0.0
+                for oid in test_batch:
+                    w, v = calculate_order_weight_volume(env, oid)
+                    total_weight += w
+                    total_volume += v
+
+                # Check if batch fits in vehicle
+                if (total_weight <= vehicle.capacity_weight and
+                        total_volume <= vehicle.capacity_volume):
+                    vehicle_orders.append(order_id)
+
+        if vehicle_orders:
+            # Build route for this vehicle
+            route = build_route_for_orders(env, vehicle.id, vehicle_orders,
+                                           warehouse_id, adjacency_list)
+            if route:
+                routes.append(route)
+                # Remove assigned orders from remaining
+                for order_id in vehicle_orders:
+                    if order_id in remaining_orders:
+                        remaining_orders.remove(order_id)
+
+    return routes
+
+
+def binary_tree_cluster_solver(env) -> Dict:
+    """Improved cluster-based solver using Binary Tree K-Means Clustering.
+
+    Implements the optimization technique from improvement.md:
+    - Phase 1: Allocate each order's SKUs to the most suitable warehouse(s) by distance and stock
+    - Phase 2: Apply Binary Tree K-Means clustering with volume constraints (2.8 m³)
+    - Phase 3: Route construction with nearest-neighbor heuristic
+
+    The binary tree approach creates tighter, volume-constrained clusters that lead to
+    more efficient routes while satisfying vehicle capacity constraints.
+
+    Args:
+        env: LogisticsEnvironment instance
+
+    Returns:
+        A complete solution dict with routes and sequential steps
+    """
+    print("Starting Binary Tree K-Means cluster solver...")
 
     # Get road network for pathfinding
     road_network = env.get_road_network_data()
     adjacency_list = road_network.get("adjacency_list", {})
 
-    # ========================================================================
-    # Phase 1: Decomposition
-    # ========================================================================
-    print("Phase 1: Decomposition - Clustering customers...")
+    # Phase 1: Allocate orders to warehouses
+    print("Phase 1: Allocating orders to warehouses...")
+    order_allocations = allocate_orders_to_warehouses(env)
+    print(f"  Allocated {len(order_allocations)} orders to warehouses")
 
-    # First, allocate orders to warehouses
-    order_to_warehouse = allocate_orders_to_warehouses(env, order_ids)
+    # Phase 2: Apply Binary Tree K-Means clustering with volume constraints
+    print("Phase 2: Applying Binary Tree K-Means clustering...")
+    warehouse_order_clusters = cluster_orders_by_warehouse_with_binary_tree(
+        env, order_allocations, volume_constraint=2.8
+    )
 
-    # Group orders by warehouse
-    warehouse_orders = defaultdict(list)
-    for order_id, warehouse_id in order_to_warehouse.items():
-        warehouse_orders[warehouse_id].append(order_id)
+    total_clusters = sum(len(clusters) for clusters in warehouse_order_clusters.values())
+    print(f"  Created {total_clusters} volume-constrained clusters across {len(warehouse_order_clusters)} warehouses")
+    for wh_id, clusters in warehouse_order_clusters.items():
+        total_orders = sum(len(cluster) for cluster in clusters)
+        print(f"    {wh_id}: {len(clusters)} clusters with {total_orders} orders")
 
+    # Phase 3: Build routes using cluster information
+    print("Phase 3: Building routes with cluster-aware assignment...")
     all_routes = []
 
-    # Process each warehouse's orders separately
-    for warehouse_id, wh_order_ids in warehouse_orders.items():
-        if not wh_order_ids:
-            continue
+    for warehouse_id, order_clusters in warehouse_order_clusters.items():
+        print(f"  Building routes for {warehouse_id} with {len(order_clusters)} clusters...")
 
-        print(f"  Processing {len(wh_order_ids)} orders for warehouse {warehouse_id}")
+        # Flatten all clusters into a single list while preserving cluster information
+        # This allows vehicle assignment to pack orders efficiently while respecting spatial clustering
+        all_orders = []
+        for cluster in order_clusters:
+            all_orders.extend(cluster)
 
-        warehouse = env.warehouses[warehouse_id]
-        depot_node_id = warehouse.location.id
+        print(f"    Total orders: {len(all_orders)}")
 
-        # Extract customer features for this warehouse's orders
-        customer_features = {}
-        for order_id in wh_order_ids:
-            customer_features[order_id] = extract_customer_features(env, order_id, depot_node_id)
+        # Assign vehicles to all orders (allows efficient packing across clusters)
+        routes = assign_vehicles_to_orders(env, warehouse_id, all_orders, adjacency_list)
+        all_routes.extend(routes)
+        print(f"    Created {len(routes)} routes")
 
-        # Build similarity matrix using STD distance
-        print("  Building similarity matrix...")
-        similarity_matrix = {}
+    solution = {"routes": all_routes}
+    print(f"Binary Tree K-Means cluster solver complete: {len(all_routes)} total routes")
 
-        # Get average vehicle capacity for normalization
-        vehicles = warehouse.vehicles
-        if vehicles:
-            avg_capacity = sum(v.capacity_weight for v in vehicles) / len(vehicles)
-        else:
-            avg_capacity = 1000.0  # Default
-
-        depot_time_window = 24.0 * 3600.0  # 24 hours in seconds
-
-        for i in wh_order_ids:
-            for j in wh_order_ids:
-                if i == j:
-                    similarity_matrix[(i, j)] = 0.0
-                    continue
-
-                if (i, j) in similarity_matrix or (j, i) in similarity_matrix:
-                    continue
-
-                feat_i = customer_features[i]
-                feat_j = customer_features[j]
-
-                # Get travel times
-                node_i = env.orders[i].destination.id
-                node_j = env.orders[j].destination.id
-                travel_time_ij = get_travel_time(env, node_i, node_j)
-                travel_time_ji = get_travel_time(env, node_j, node_i)
-
-                # Calculate symmetric STD distance
-                std_dist = calculate_symmetric_std_distance(
-                    feat_i, feat_j, travel_time_ij, travel_time_ji,
-                    avg_capacity, depot_time_window
-                )
-
-                similarity_matrix[(i, j)] = std_dist
-                similarity_matrix[(j, i)] = std_dist
-
-        # Perform clustering
-        print(f"  Clustering into {min(num_clusters, len(wh_order_ids))} clusters...")
-
-        membership_matrix = None  # For fuzzy c-medoids
-
-        if len(wh_order_ids) <= num_clusters:
-            # Each order in its own cluster
-            clusters = {f"cluster_{i}": [order_id] for i, order_id in enumerate(wh_order_ids)}
-        else:
-            if clustering_method == 'k-medoids':
-                clusters = k_medoids_clustering(customer_features, similarity_matrix, num_clusters)
-            elif clustering_method == 'fuzzy-c-medoids':
-                clusters, membership_matrix = fuzzy_c_medoids_clustering(
-                    customer_features, similarity_matrix, num_clusters, kappa=2.0, epsilon=0.001
-                )
-            elif clustering_method == 'agglomerative':
-                clusters = agglomerative_clustering(customer_features, similarity_matrix, num_clusters, linkage='single')
-            else:
-                raise ValueError(f"Unknown clustering method: {clustering_method}")
-
-        print(f"  Created {len(clusters)} clusters")
-
-        # ====================================================================
-        # Phase 2: Routing
-        # ====================================================================
-        print("Phase 2: Routing - Solving sub-VRPTWs...")
-
-        # Get available vehicles for this warehouse, sorted by capacity (largest first)
-        available_vehicles = sorted(list(warehouse.vehicles),
-                                   key=lambda v: v.capacity_weight, reverse=True)
-        vehicle_idx = 0
-
-        # Sort clusters by size (largest first) to prioritize big clusters
-        sorted_clusters = sorted(clusters.items(), key=lambda x: len(x[1]), reverse=True)
-
-        for cluster_id, cluster_order_ids in sorted_clusters:
-            if not cluster_order_ids:
-                continue
-
-            print(f"    Building route for {cluster_id} with {len(cluster_order_ids)} orders")
-
-            # Try to build routes for this cluster (may need multiple vehicles)
-            remaining_orders = cluster_order_ids.copy()
-
-            while remaining_orders:
-                # Check if we have vehicles available
-                if vehicle_idx >= len(available_vehicles):
-                    print(f"    Warning: No more vehicles available, {len(remaining_orders)} orders unassigned")
-                    break
-
-                vehicle = available_vehicles[vehicle_idx]
-
-                # Try to fit as many orders as possible in this vehicle
-                # Start with all remaining orders, then reduce if needed
-                for batch_size in range(len(remaining_orders), 0, -1):
-                    batch_orders = remaining_orders[:batch_size]
-
-                    route = build_route_for_cluster(env, batch_orders, warehouse_id,
-                                                  vehicle.id, adjacency_list)
-
-                    if route:
-                        all_routes.append(route)
-                        vehicle_idx += 1
-                        # Remove assigned orders
-                        remaining_orders = remaining_orders[batch_size:]
-                        print(f"      Assigned {batch_size} orders to vehicle {vehicle.id}")
-                        break
-                else:
-                    # Could not fit even a single order
-                    print(f"    Warning: Could not build route for remaining {len(remaining_orders)} orders")
-                    break
-
-    # ========================================================================
-    # Phase 3: Improvement (Simplified)
-    # ========================================================================
-    # For the initial implementation, we skip the local search improvement phase
-    # This can be added later with inter-route and intra-route operators
-
-    print(f"DRI solver complete: {len(all_routes)} total routes")
-
-    # Validate solution
-    assigned_orders = set()
-    for route in all_routes:
-        for step in route['steps']:
-            for delivery in step['deliveries']:
-                assigned_orders.add(delivery['order_id'])
-
-    total_orders = len(order_ids)
-    print(f"Assigned {len(assigned_orders)}/{total_orders} orders ({len(assigned_orders)*100//total_orders if total_orders > 0 else 0}%)")
-
-    return {"routes": all_routes}
+    return solution
 
 
-def my_solver(env: LogisticsEnvironment) -> Dict:
-    """Main solver function for the Robin Logistics Environment.
+def my_solver(env) -> Dict:
+    """Main solver function - uses binary_tree_cluster_solver implementation.
 
-    This is the entry point called by the dashboard and headless runners.
+    This solver implements the Binary Tree K-Means Clustering optimization
+    technique from improvement.md for better route planning with volume constraints.
 
     Args:
         env: LogisticsEnvironment instance
 
     Returns:
-        Solution dict with routes
+        A complete solution dict with routes and sequential steps
     """
-    # Use DRI solver with clustering
-    # Available methods: 'k-medoids', 'fuzzy-c-medoids', 'agglomerative'
-    # Fuzzy c-medoids often achieves better packing (100% assignment in tests)
-    # but k-medoids is faster and more predictable
-
-    # Adjust num_clusters based on available vehicles and problem size
-    order_count = len(env.get_all_order_ids())
-
-    # Count total available vehicles across all warehouses
-    total_vehicles = sum(len(wh.vehicles) for wh in env.warehouses.values())
-
-    # Heuristic: Create fewer clusters than vehicles to allow for better packing
-    # Aim for 3-8 orders per cluster on average
-    num_clusters = max(2, min(total_vehicles // 2, order_count // 6))
-
-    print(f"Using {num_clusters} clusters for {order_count} orders with {total_vehicles} vehicles")
-
-    # Use fuzzy c-medoids for better solution quality
-    return dri_solver(env, num_clusters=num_clusters, clustering_method='fuzzy-c-medoids')
+    return binary_tree_cluster_solver(env)
 
 
 if __name__ == '__main__':
