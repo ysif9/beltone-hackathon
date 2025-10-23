@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "jupyterlab>=4.4.10",
     "robin-logistics-env>=3.3.0",
+    "scikit-learn>=1.7.2",
 ]
 
 [dependency-groups]

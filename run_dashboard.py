@@ -7,13 +7,14 @@ Launch with: python run_dashboard.py
  
 import os
 import sys
- 
+
+from solver import my_solver
+
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
  
 from robin_logistics import LogisticsEnvironment
-from solver import my_solver
  
  
 def main():
