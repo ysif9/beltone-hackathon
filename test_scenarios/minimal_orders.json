@@ -1,0 +1,291 @@
+{
+  "skus": [
+    {
+      "sku_id": "Light_Item",
+      "weight_kg": 5.0,
+      "volume_m3": 0.02
+    },
+    {
+      "sku_id": "Medium_Item",
+      "weight_kg": 15.0,
+      "volume_m3": 0.06
+    },
+    {
+      "sku_id": "Heavy_Item",
+      "weight_kg": 30.0,
+      "volume_m3": 0.12
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "WH-1",
+      "location_node_id": 29542602,
+      "inventory": {
+        "Light_Item": 28,
+        "Medium_Item": 26,
+        "Heavy_Item": 20
+      },
+      "vehicles": [
+        {
+          "id": "LightVan_WH-1_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-1_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        }
+      ]
+    },
+    {
+      "id": "WH-2",
+      "location_node_id": 31272168,
+      "inventory": {},
+      "vehicles": [
+        {
+          "id": "LightVan_WH-2_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-2_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-2_3",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "MediumTruck_WH-2_1",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-2_2",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "HeavyTruck_WH-2_1",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        }
+      ]
+    },
+    {
+      "id": "WH-3",
+      "location_node_id": 32521490,
+      "inventory": {},
+      "vehicles": [
+        {
+          "id": "LightVan_WH-3_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-3_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-3_3",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "MediumTruck_WH-3_1",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-3_2",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "HeavyTruck_WH-3_1",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        }
+      ]
+    }
+  ],
+  "orders": [
+    {
+      "id": "ORD-1",
+      "destination_node_id": 6579759285,
+      "requested_items": {
+        "Light_Item": 12,
+        "Heavy_Item": 4,
+        "Medium_Item": 2
+      }
+    },
+    {
+      "id": "ORD-2",
+      "destination_node_id": 6575034499,
+      "requested_items": {
+        "Medium_Item": 10,
+        "Heavy_Item": 3,
+        "Light_Item": 1
+      }
+    },
+    {
+      "id": "ORD-3",
+      "destination_node_id": 6278272671,
+      "requested_items": {
+        "Heavy_Item": 10,
+        "Medium_Item": 4,
+        "Light_Item": 1
+      }
+    },
+    {
+      "id": "ORD-4",
+      "destination_node_id": 6583980238,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 5,
+        "Heavy_Item": 2
+      }
+    },
+    {
+      "id": "ORD-5",
+      "destination_node_id": 269956021,
+      "requested_items": {
+        "Light_Item": 8,
+        "Medium_Item": 5,
+        "Heavy_Item": 1
+      }
+    }
+  ],
+  "generation_config": {
+    "num_orders": 5,
+    "num_warehouses": 3,
+    "min_items_per_order": 1,
+    "max_items_per_order": 10,
+    "sku_percentages": [
+      33,
+      33,
+      34
+    ],
+    "warehouse_configs": [
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          50,
+          50,
+          50
+        ]
+      },
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          50,
+          50,
+          50
+        ]
+      },
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "distance_control": {
+      "radius_km": 15,
+      "density_strategy": "clustered",
+      "clustering_factor": 0.7,
+      "ring_count": 3,
+      "min_node_distance": 0.5,
+      "max_orders_per_km2": 0.1
+    },
+    "random_seed": 1001
+  }
+}

@@ -1,8 +1,9 @@
 """
 Contestant solver for the Robin Logistics Environment.
 
-Generates a valid solution using basic assignment and BFS-based routing.
+Generates a valid solution using basic assignment and dijkstra-based routing.
 """
+import functools
 import heapq
 import math
 from collections import defaultdict
@@ -11,28 +12,6 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from robin_logistics import LogisticsEnvironment
 from sklearn.cluster import KMeans
-
-
-def solver(env) -> Dict:
-    """Generate a simple, valid solution using the road network.
-
-    Args:
-        env: LogisticsEnvironment instance
-
-    Returns:
-        A complete solution dict with routes and sequential steps.
-    """
-    solution = {"routes": []}
-
-    order_ids: List[str] = env.get_all_order_ids()
-    available_vehicle_ids: List[str] = env.get_available_vehicles()
-    # road_network = env.get_road_network_data()
-    # adjacency_list = road_network.get("adjacency_list", {})
-    warehouses = env.warehouses
-    print(warehouses)
-
-    return solution
-
 
 # ============================================================================
 # Helper Functions
@@ -89,14 +68,11 @@ def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int, end_node:
             if neighbor in visited:
                 continue
 
-            # Calculate distance to neighbor
-            # Use env.get_distance if available, otherwise use Euclidean distance
+            # Calculate distance to neighbor using actual road distance
             edge_distance = env.get_distance(current_node, neighbor)
             if edge_distance is None:
-                # Fallback to Euclidean distance
-                node1 = env.nodes[current_node]
-                node2 = env.nodes[neighbor]
-                edge_distance = math.sqrt((node2.lat - node1.lat) ** 2 + (node2.lon - node1.lon) ** 2)
+                # If distance not in cache, this edge doesn't exist in road network
+                continue  # Skip instead of using Euclidean fallback
 
             new_distance = current_distance + edge_distance
 
@@ -347,6 +323,25 @@ def binary_tree_kmeans_clustering(env, order_ids: List[str],
 # Phase 1: Order-to-Warehouse Allocation
 # ============================================================================
 
+@functools.lru_cache(maxsize=10000)
+def cached_euclidean_distance(node1_id: int, node1_lat: float, node1_lon: float,
+                              node2_id: int, node2_lat: float, node2_lon: float) -> float:
+    """Calculate Euclidean distance between two nodes using lat/lon (cached).
+
+    Args:
+        node1_id: First node ID
+        node1_lat: First node latitude
+        node1_lon: First node longitude
+        node2_id: Second node ID
+        node2_lat: Second node latitude
+        node2_lon: Second node longitude
+
+    Returns:
+        Euclidean distance
+    """
+    return math.sqrt((node2_lat - node1_lat) ** 2 + (node2_lon - node1_lon) ** 2)
+
+
 def calculate_euclidean_distance(node1, node2) -> float:
     """Calculate Euclidean distance between two nodes using lat/lon.
 
@@ -357,23 +352,29 @@ def calculate_euclidean_distance(node1, node2) -> float:
     Returns:
         Euclidean distance
     """
-    return math.sqrt((node2.lat - node1.lat) ** 2 + (node2.lon - node1.lon) ** 2)
+    return cached_euclidean_distance(node1.id, node1.lat, node1.lon,
+                                     node2.id, node2.lat, node2.lon)
 
 
-def allocate_orders_to_warehouses(env) -> Dict[str, str]:
+def allocate_orders_to_warehouses(env, adjacency_list: Optional[Dict] = None, use_road_distance: bool = True) -> Dict[str, str]:
     """Allocate each order to the most suitable warehouse.
 
     Prefers warehouses that:
     1. Have all required SKUs in stock
-    2. Are closest to the order destination
+    2. Are closest to the order destination (using road network distance if available)
 
     Args:
         env: LogisticsEnvironment instance
+        adjacency_list: Road network adjacency list (optional)
+        use_road_distance: Whether to use road network distance (default True)
 
     Returns:
         Dict mapping order_id to warehouse_id
     """
     order_allocations = {}
+
+    # Cache for distance calculations
+    distance_cache = {}
 
     for order_id, order in env.orders.items():
         best_warehouse = None
@@ -390,10 +391,29 @@ def allocate_orders_to_warehouses(env) -> Dict[str, str]:
             if not has_all_skus:
                 continue
 
-            # Calculate Euclidean distance from warehouse to order destination
-            warehouse_node = env.nodes[warehouse.location.id]
-            order_node = env.nodes[order.destination.id]
-            distance = calculate_euclidean_distance(warehouse_node, order_node)
+            # Calculate distance from warehouse to order destination
+            cache_key = (warehouse.location.id, order.destination.id)
+
+            if cache_key not in distance_cache:
+                if use_road_distance and adjacency_list:
+                    # Try to use road network distance
+                    path = dijkstra_shortest_path(env, adjacency_list,
+                                                warehouse.location.id,
+                                                order.destination.id)
+                    if path:
+                        distance_cache[cache_key] = env.get_route_distance(path)
+                    else:
+                        # Fallback to Euclidean if no path found
+                        warehouse_node = env.nodes[warehouse.location.id]
+                        order_node = env.nodes[order.destination.id]
+                        distance_cache[cache_key] = calculate_euclidean_distance(warehouse_node, order_node)
+                else:
+                    # Use Euclidean distance
+                    warehouse_node = env.nodes[warehouse.location.id]
+                    order_node = env.nodes[order.destination.id]
+                    distance_cache[cache_key] = calculate_euclidean_distance(warehouse_node, order_node)
+
+            distance = distance_cache[cache_key]
 
             if distance < best_score:
                 best_score = distance
@@ -408,9 +428,25 @@ def allocate_orders_to_warehouses(env) -> Dict[str, str]:
                 )
 
                 if has_some_skus:
-                    warehouse_node = env.nodes[warehouse.location.id]
-                    order_node = env.nodes[order.destination.id]
-                    distance = calculate_euclidean_distance(warehouse_node, order_node)
+                    cache_key = (warehouse.location.id, order.destination.id)
+
+                    if cache_key not in distance_cache:
+                        if use_road_distance and adjacency_list:
+                            path = dijkstra_shortest_path(env, adjacency_list,
+                                                        warehouse.location.id,
+                                                        order.destination.id)
+                            if path:
+                                distance_cache[cache_key] = env.get_route_distance(path)
+                            else:
+                                warehouse_node = env.nodes[warehouse.location.id]
+                                order_node = env.nodes[order.destination.id]
+                                distance_cache[cache_key] = calculate_euclidean_distance(warehouse_node, order_node)
+                        else:
+                            warehouse_node = env.nodes[warehouse.location.id]
+                            order_node = env.nodes[order.destination.id]
+                            distance_cache[cache_key] = calculate_euclidean_distance(warehouse_node, order_node)
+
+                    distance = distance_cache[cache_key]
 
                     if distance < best_score:
                         best_score = distance
@@ -427,8 +463,28 @@ def allocate_orders_to_warehouses(env) -> Dict[str, str]:
 # ============================================================================
 
 
+def get_optimal_volume_constraint(env, warehouse_id: str) -> float:
+    """Calculate optimal volume constraint based on available vehicles.
+
+    Args:
+        env: LogisticsEnvironment instance
+        warehouse_id: Warehouse ID
+
+    Returns:
+        Optimal volume constraint in m³
+    """
+    warehouse = env.warehouses[warehouse_id]
+    if not warehouse.vehicles:
+        return 2.8  # fallback to default
+
+    # Use 80% of median vehicle capacity to allow flexibility
+    capacities = [v.capacity_volume for v in warehouse.vehicles]
+    median_capacity = sorted(capacities)[len(capacities) // 2]
+    return median_capacity * 0.8
+
+
 def cluster_orders_by_warehouse_with_binary_tree(env, order_allocations: Dict[str, str],
-                                                 volume_constraint: float = 2.8) -> Dict[str, List[List[str]]]:
+                                                 volume_constraint: Optional[float] = None) -> Dict[str, List[List[str]]]:
     """Group orders by warehouse and apply binary tree K-Means clustering.
 
     This function implements the optimization technique from improvement.md:
@@ -439,7 +495,7 @@ def cluster_orders_by_warehouse_with_binary_tree(env, order_allocations: Dict[st
     Args:
         env: LogisticsEnvironment instance
         order_allocations: Dict mapping order_id to warehouse_id
-        volume_constraint: Maximum volume in m³ for a cluster (default 2.8)
+        volume_constraint: Maximum volume in m³ for a cluster (if None, calculated dynamically)
 
     Returns:
         Dict mapping warehouse_id to list of order clusters
@@ -456,8 +512,11 @@ def cluster_orders_by_warehouse_with_binary_tree(env, order_allocations: Dict[st
         if len(order_ids) == 0:
             continue
 
+        # Calculate optimal volume constraint for this warehouse if not provided
+        constraint = volume_constraint if volume_constraint is not None else get_optimal_volume_constraint(env, warehouse_id)
+
         # Apply binary tree K-Means clustering with volume constraints
-        clusters = binary_tree_kmeans_clustering(env, order_ids, volume_constraint)
+        clusters = binary_tree_kmeans_clustering(env, order_ids, constraint)
         warehouse_order_clusters[warehouse_id] = clusters
 
     return dict(warehouse_order_clusters)
@@ -467,8 +526,66 @@ def cluster_orders_by_warehouse_with_binary_tree(env, order_allocations: Dict[st
 # Phase 3: Route Construction
 # ============================================================================
 
+def build_multi_warehouse_pickup_plan(env, order_ids: List[str], home_warehouse_id: str,
+                                      available_inventory: Optional[Dict[str, Dict[str, int]]] = None) -> Optional[Dict[str, Dict[str, int]]]:
+    """Build a pickup plan that can source items from multiple warehouses.
+
+    Args:
+        env: LogisticsEnvironment instance
+        order_ids: List of order IDs to fulfill
+        home_warehouse_id: Home warehouse ID for the vehicle
+        available_inventory: Optional dict tracking available inventory per warehouse
+
+    Returns:
+        Dict mapping warehouse_id to {sku_id: quantity} or None if cannot fulfill
+    """
+    # Collect all required items
+    required_items = defaultdict(int)
+    for order_id in order_ids:
+        order = env.orders[order_id]
+        for sku_id, quantity in order.requested_items.items():
+            required_items[sku_id] += quantity
+
+    # Plan pickups from warehouses
+    pickup_plan = {}  # {warehouse_id: {sku_id: quantity}}
+
+    for sku_id, needed_qty in required_items.items():
+        remaining = needed_qty
+
+        # Find warehouses with this SKU, prioritize home warehouse
+        warehouses_with_sku = []
+
+        for wh_id, wh in env.warehouses.items():
+            inventory_to_check = available_inventory[wh_id] if available_inventory else wh.inventory
+            available = inventory_to_check.get(sku_id, 0)
+            if available > 0:
+                # Prioritize home warehouse
+                priority = 0 if wh_id == home_warehouse_id else 1
+                warehouses_with_sku.append((priority, wh_id, available))
+
+        # Sort by priority (home warehouse first)
+        warehouses_with_sku.sort()
+
+        # Allocate from warehouses
+        for priority, wh_id, available in warehouses_with_sku:
+            if remaining <= 0:
+                break
+            take = min(remaining, available)
+            if wh_id not in pickup_plan:
+                pickup_plan[wh_id] = {}
+            pickup_plan[wh_id][sku_id] = pickup_plan[wh_id].get(sku_id, 0) + take
+            remaining -= take
+
+        # Check if we could fulfill this SKU
+        if remaining > 0:
+            # Cannot fulfill all orders
+            return None
+
+    return pickup_plan
+
+
 def build_route_for_orders(env, vehicle_id: str, order_ids: List[str], warehouse_id: str,
-                           adjacency_list: Dict) -> Optional[Dict]:
+                           adjacency_list: Dict, available_inventory: Optional[Dict[str, Dict[str, int]]] = None) -> Optional[Dict]:
     """Build a route for a vehicle to deliver a set of orders.
 
     Uses nearest-neighbor heuristic to order deliveries.
@@ -479,6 +596,7 @@ def build_route_for_orders(env, vehicle_id: str, order_ids: List[str], warehouse
         order_ids: List of order IDs to deliver
         warehouse_id: Home warehouse ID
         adjacency_list: Road network adjacency list
+        available_inventory: Optional dict tracking available inventory per warehouse
 
     Returns:
         Route dict with vehicle_id and steps, or None if route cannot be built
@@ -515,9 +633,10 @@ def build_route_for_orders(env, vehicle_id: str, order_ids: List[str], warehouse
             # Single order too large for vehicle
             return None
 
-    # Check if warehouse has all required items
+    # Check if warehouse has all required items (use tracked inventory if provided)
+    inventory_to_check = available_inventory[warehouse_id] if available_inventory else warehouse.inventory
     for sku_id, quantity in items_to_pickup.items():
-        if warehouse.inventory.get(sku_id, 0) < quantity:
+        if inventory_to_check.get(sku_id, 0) < quantity:
             # Not enough inventory
             return None
 
@@ -631,63 +750,288 @@ def build_route_for_orders(env, vehicle_id: str, order_ids: List[str], warehouse
     }
 
 
+def build_multi_warehouse_route(env, vehicle_id: str, order_ids: List[str], home_warehouse_id: str,
+                                adjacency_list: Dict, available_inventory: Optional[Dict[str, Dict[str, int]]] = None) -> Optional[Dict]:
+    """Build a route that can pick up from multiple warehouses.
+
+    Args:
+        env: LogisticsEnvironment instance
+        vehicle_id: Vehicle ID
+        order_ids: List of order IDs to deliver
+        home_warehouse_id: Home warehouse ID
+        adjacency_list: Road network adjacency list
+        available_inventory: Optional dict tracking available inventory per warehouse
+
+    Returns:
+        Route dict with vehicle_id and steps, or None if route cannot be built
+    """
+    if not order_ids:
+        return None
+
+    vehicle = env.get_vehicle_by_id(vehicle_id)
+    home_warehouse = env.warehouses[home_warehouse_id]
+    home_warehouse_node = home_warehouse.location.id
+
+    # Calculate total weight and volume needed
+    total_weight = 0.0
+    total_volume = 0.0
+
+    for order_id in order_ids:
+        order_weight, order_volume = calculate_order_weight_volume(env, order_id)
+        total_weight += order_weight
+        total_volume += order_volume
+
+    # Check if vehicle can handle the load
+    if total_weight > vehicle.capacity_weight or total_volume > vehicle.capacity_volume:
+        return None
+
+    # Build multi-warehouse pickup plan
+    pickup_plan = build_multi_warehouse_pickup_plan(env, order_ids, home_warehouse_id, available_inventory)
+    if not pickup_plan:
+        return None
+
+    # Build route: home → warehouse pickups → deliveries → home
+    steps = []
+    route_nodes = [home_warehouse_node]  # Start at home warehouse
+
+    # Add pickup warehouses (excluding home warehouse, we'll handle it first)
+    pickup_warehouses = [wh_id for wh_id in pickup_plan.keys() if wh_id != home_warehouse_id]
+
+    # Add pickup warehouse nodes
+    for wh_id in pickup_warehouses:
+        warehouse = env.warehouses[wh_id]
+        route_nodes.append(warehouse.location.id)
+
+    # Determine delivery sequence using nearest-neighbor from last pickup location
+    delivery_sequence = []
+    remaining_orders = order_ids.copy()
+    current_node_id = route_nodes[-1] if len(route_nodes) > 1 else home_warehouse_node
+
+    while remaining_orders:
+        nearest_order = None
+        nearest_distance = float('inf')
+        current_node_obj = env.nodes[current_node_id]
+
+        for order_id in remaining_orders:
+            order = env.orders[order_id]
+            order_node_obj = env.nodes[order.destination.id]
+            distance = calculate_euclidean_distance(current_node_obj, order_node_obj)
+
+            if distance < nearest_distance:
+                nearest_distance = distance
+                nearest_order = order_id
+
+        if nearest_order is None:
+            return None
+
+        delivery_sequence.append(nearest_order)
+        remaining_orders.remove(nearest_order)
+        current_node_id = env.orders[nearest_order].destination.id
+
+    # Add delivery destinations
+    for order_id in delivery_sequence:
+        order = env.orders[order_id]
+        route_nodes.append(order.destination.id)
+
+    # Return to home warehouse
+    route_nodes.append(home_warehouse_node)
+
+    # Build steps with pathfinding between consecutive nodes
+    pickup_index = 0
+    delivery_index = 0
+
+    for i in range(len(route_nodes) - 1):
+        start_node = route_nodes[i]
+        end_node = route_nodes[i + 1]
+
+        # Find path between start and end
+        path = dijkstra_shortest_path(env, adjacency_list, start_node, end_node)
+        if path is None:
+            return None
+
+        # Add steps for this segment
+        for j, node_id in enumerate(path):
+            pickups = []
+            deliveries = []
+            unloads = []
+
+            # Pickup at home warehouse (first node)
+            if i == 0 and j == 0 and home_warehouse_id in pickup_plan:
+                pickups = [
+                    {'warehouse_id': home_warehouse_id, 'sku_id': sku_id, 'quantity': quantity}
+                    for sku_id, quantity in pickup_plan[home_warehouse_id].items()
+                ]
+
+            # Pickup at other warehouses
+            if node_id == end_node and pickup_index < len(pickup_warehouses):
+                wh_id = pickup_warehouses[pickup_index]
+                warehouse = env.warehouses[wh_id]
+                if node_id == warehouse.location.id and wh_id in pickup_plan:
+                    pickups = [
+                        {'warehouse_id': wh_id, 'sku_id': sku_id, 'quantity': quantity}
+                        for sku_id, quantity in pickup_plan[wh_id].items()
+                    ]
+                    pickup_index += 1
+
+            # Delivery at order destination
+            if node_id == end_node and delivery_index < len(delivery_sequence):
+                order_id = delivery_sequence[delivery_index]
+                order = env.orders[order_id]
+                if node_id == order.destination.id:
+                    deliveries = [
+                        {'order_id': order_id, 'sku_id': sku_id, 'quantity': quantity}
+                        for sku_id, quantity in order.requested_items.items()
+                    ]
+                    delivery_index += 1
+
+            # Only add step if it's not a duplicate of the last step
+            if not steps or steps[-1]['node_id'] != node_id:
+                steps.append({
+                    'node_id': node_id,
+                    'pickups': pickups,
+                    'deliveries': deliveries,
+                    'unloads': unloads
+                })
+            elif pickups or deliveries or unloads:
+                # Same node but has operations - merge with last step
+                steps[-1]['pickups'].extend(pickups)
+                steps[-1]['deliveries'].extend(deliveries)
+                steps[-1]['unloads'].extend(unloads)
+
+    # Calculate total route distance
+    route_nodes_for_distance = [step['node_id'] for step in steps]
+    total_distance = env.get_route_distance(route_nodes_for_distance)
+
+    # Check if route exceeds vehicle's max distance
+    if total_distance and vehicle.max_distance and total_distance > vehicle.max_distance:
+        if len(order_ids) > 1:
+            return None
+
+    return {
+        'vehicle_id': vehicle_id,
+        'steps': steps
+    }
+
+
+def select_best_vehicle(env, warehouse_id: str, required_weight: float,
+                       required_volume: float, used_vehicles: set) -> Optional[str]:
+    """Select most efficient vehicle for the load using bin packing strategy.
+
+    Args:
+        env: LogisticsEnvironment instance
+        warehouse_id: Warehouse ID
+        required_weight: Required weight capacity in kg
+        required_volume: Required volume capacity in m³
+        used_vehicles: Set of already used vehicle IDs
+
+    Returns:
+        Vehicle ID or None if no suitable vehicle found
+    """
+    warehouse = env.warehouses[warehouse_id]
+
+    # Find vehicles that can handle the load
+    suitable_vehicles = []
+    for vehicle in warehouse.vehicles:
+        if (vehicle.id not in used_vehicles and
+            vehicle.capacity_weight >= required_weight and
+            vehicle.capacity_volume >= required_volume):
+            # Calculate utilization score (higher is better)
+            utilization = (required_weight / vehicle.capacity_weight +
+                          required_volume / vehicle.capacity_volume) / 2
+            suitable_vehicles.append((vehicle.id, utilization, vehicle.fixed_cost))
+
+    if not suitable_vehicles:
+        return None
+
+    # Sort by: high utilization, then low fixed cost
+    suitable_vehicles.sort(key=lambda x: (-x[1], x[2]))
+    return suitable_vehicles[0][0]
+
+
 def assign_vehicles_to_orders(env, warehouse_id: str, order_ids: List[str],
-                              adjacency_list: Dict) -> List[Dict]:
-    """Assign vehicles from a warehouse to deliver orders.
+                              adjacency_list: Dict, available_inventory: Optional[Dict[str, Dict[str, int]]] = None) -> List[Dict]:
+    """Assign vehicles from a warehouse to deliver orders with inventory tracking.
 
     Args:
         env: LogisticsEnvironment instance
         warehouse_id: Warehouse ID
         order_ids: List of order IDs to deliver
         adjacency_list: Road network adjacency list
+        available_inventory: Optional dict tracking available inventory per warehouse
 
     Returns:
         List of route dicts
     """
     routes = []
     warehouse = env.warehouses[warehouse_id]
-    available_vehicles = [v for v in warehouse.vehicles]
+    used_vehicles = set()
     remaining_orders = order_ids.copy()
 
-    # Sort vehicles by capacity (largest first) for better utilization
-    available_vehicles.sort(key=lambda v: v.capacity_weight, reverse=True)
-
-    for vehicle in available_vehicles:
-        if not remaining_orders:
-            break
-
-        # Try to assign as many orders as possible to this vehicle
+    while remaining_orders:
+        # Try to assign as many orders as possible to next best vehicle
         vehicle_orders = []
+        total_weight = 0.0
+        total_volume = 0.0
 
         for order_id in remaining_orders[:]:
-            # Check if vehicle can handle this order
-            if can_vehicle_handle_order(env, vehicle.id, order_id):
-                # Try adding this order to the vehicle's batch
-                test_batch = vehicle_orders + [order_id]
+            # Calculate order requirements
+            w, v = calculate_order_weight_volume(env, order_id)
 
-                # Calculate total capacity needed for this batch
-                total_weight = 0.0
-                total_volume = 0.0
-                for oid in test_batch:
-                    w, v = calculate_order_weight_volume(env, oid)
-                    total_weight += w
-                    total_volume += v
+            # Try adding this order to the batch
+            test_weight = total_weight + w
+            test_volume = total_volume + v
 
-                # Check if batch fits in vehicle
-                if (total_weight <= vehicle.capacity_weight and
-                        total_volume <= vehicle.capacity_volume):
-                    vehicle_orders.append(order_id)
+            # Check if we can find a vehicle for this batch
+            test_vehicle = select_best_vehicle(env, warehouse_id, test_weight, test_volume, used_vehicles)
+            if test_vehicle:
+                vehicle_orders.append(order_id)
+                total_weight = test_weight
+                total_volume = test_volume
 
-        if vehicle_orders:
-            # Build route for this vehicle
-            route = build_route_for_orders(env, vehicle.id, vehicle_orders,
-                                           warehouse_id, adjacency_list)
-            if route:
-                routes.append(route)
-                # Remove assigned orders from remaining
-                for order_id in vehicle_orders:
-                    if order_id in remaining_orders:
-                        remaining_orders.remove(order_id)
+        if not vehicle_orders:
+            # No more vehicles available or no orders can be assigned
+            break
+
+        # Select best vehicle for this batch
+        vehicle_id = select_best_vehicle(env, warehouse_id, total_weight, total_volume, used_vehicles)
+        if not vehicle_id:
+            break
+
+        # Try to build single-warehouse route first
+        route = build_route_for_orders(env, vehicle_id, vehicle_orders,
+                                       warehouse_id, adjacency_list, available_inventory)
+
+        # If single-warehouse route fails, try multi-warehouse route
+        if not route:
+            route = build_multi_warehouse_route(env, vehicle_id, vehicle_orders,
+                                               warehouse_id, adjacency_list, available_inventory)
+
+        if route:
+            routes.append(route)
+            used_vehicles.add(vehicle_id)
+
+            # Reserve inventory if tracking is enabled
+            if available_inventory:
+                # For multi-warehouse routes, we need to check the pickup plan
+                pickup_plan = build_multi_warehouse_pickup_plan(env, vehicle_orders, warehouse_id, available_inventory)
+                if pickup_plan:
+                    for wh_id, items in pickup_plan.items():
+                        for sku_id, quantity in items.items():
+                            available_inventory[wh_id][sku_id] -= quantity
+                else:
+                    # Fallback: assume single warehouse
+                    for order_id in vehicle_orders:
+                        order = env.orders[order_id]
+                        for sku_id, quantity in order.requested_items.items():
+                            available_inventory[warehouse_id][sku_id] -= quantity
+
+            # Remove assigned orders from remaining
+            for order_id in vehicle_orders:
+                if order_id in remaining_orders:
+                    remaining_orders.remove(order_id)
+        else:
+            # Route building failed, mark vehicle as used anyway to avoid infinite loop
+            used_vehicles.add(vehicle_id)
 
     return routes
 
@@ -715,15 +1059,15 @@ def binary_tree_cluster_solver(env) -> Dict:
     road_network = env.get_road_network_data()
     adjacency_list = road_network.get("adjacency_list", {})
 
-    # Phase 1: Allocate orders to warehouses
+    # Phase 1: Allocate orders to warehouses using road network distances
     print("Phase 1: Allocating orders to warehouses...")
-    order_allocations = allocate_orders_to_warehouses(env)
+    order_allocations = allocate_orders_to_warehouses(env, adjacency_list, use_road_distance=True)
     print(f"  Allocated {len(order_allocations)} orders to warehouses")
 
-    # Phase 2: Apply Binary Tree K-Means clustering with volume constraints
+    # Phase 2: Apply Binary Tree K-Means clustering with dynamic volume constraints
     print("Phase 2: Applying Binary Tree K-Means clustering...")
     warehouse_order_clusters = cluster_orders_by_warehouse_with_binary_tree(
-        env, order_allocations, volume_constraint=2.8
+        env, order_allocations, volume_constraint=None  # Use dynamic constraints
     )
 
     total_clusters = sum(len(clusters) for clusters in warehouse_order_clusters.values())
@@ -732,8 +1076,15 @@ def binary_tree_cluster_solver(env) -> Dict:
         total_orders = sum(len(cluster) for cluster in clusters)
         print(f"    {wh_id}: {len(clusters)} clusters with {total_orders} orders")
 
-    # Phase 3: Build routes using cluster information
-    print("Phase 3: Building routes with cluster-aware assignment...")
+    # Phase 3: Build routes with inventory tracking
+    print("Phase 3: Building routes with cluster-aware assignment and inventory tracking...")
+
+    # Create a copy of warehouse inventories for tracking
+    available_inventory = {
+        wh_id: wh.inventory.copy()
+        for wh_id, wh in env.warehouses.items()
+    }
+
     all_routes = []
 
     for warehouse_id, order_clusters in warehouse_order_clusters.items():
@@ -747,8 +1098,8 @@ def binary_tree_cluster_solver(env) -> Dict:
 
         print(f"    Total orders: {len(all_orders)}")
 
-        # Assign vehicles to all orders (allows efficient packing across clusters)
-        routes = assign_vehicles_to_orders(env, warehouse_id, all_orders, adjacency_list)
+        # Assign vehicles to all orders with inventory tracking
+        routes = assign_vehicles_to_orders(env, warehouse_id, all_orders, adjacency_list, available_inventory)
         all_routes.extend(routes)
         print(f"    Created {len(routes)} routes")
 
@@ -770,7 +1121,13 @@ def my_solver(env) -> Dict:
     Returns:
         A complete solution dict with routes and sequential steps
     """
-    return binary_tree_cluster_solver(env)
+    solution = binary_tree_cluster_solver(env)
+
+    return solution
+
+
+# Alias for backward compatibility with test files
+solver = my_solver
 
 
 if __name__ == '__main__':

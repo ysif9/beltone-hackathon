@@ -1,0 +1,703 @@
+{
+  "generation_timestamp": "2025-10-23T22:40:40.355071",
+  "scenarios": [
+    {
+      "name": "seed_42",
+      "type": "seed_based",
+      "seed": 42,
+      "description": "Standard scenario with random seed 42 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_42.json"
+    },
+    {
+      "name": "seed_123",
+      "type": "seed_based",
+      "seed": 123,
+      "description": "Standard scenario with random seed 123 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_123.json"
+    },
+    {
+      "name": "seed_456",
+      "type": "seed_based",
+      "seed": 456,
+      "description": "Standard scenario with random seed 456 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_456.json"
+    },
+    {
+      "name": "seed_789",
+      "type": "seed_based",
+      "seed": 789,
+      "description": "Standard scenario with random seed 789 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_789.json"
+    },
+    {
+      "name": "seed_1000",
+      "type": "seed_based",
+      "seed": 1000,
+      "description": "Standard scenario with random seed 1000 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_1000.json"
+    },
+    {
+      "name": "seed_2024",
+      "type": "seed_based",
+      "seed": 2024,
+      "description": "Standard scenario with random seed 2024 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_2024.json"
+    },
+    {
+      "name": "seed_3141",
+      "type": "seed_based",
+      "seed": 3141,
+      "description": "Standard scenario with random seed 3141 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_3141.json"
+    },
+    {
+      "name": "seed_5678",
+      "type": "seed_based",
+      "seed": 5678,
+      "description": "Standard scenario with random seed 5678 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_5678.json"
+    },
+    {
+      "name": "seed_9999",
+      "type": "seed_based",
+      "seed": 9999,
+      "description": "Standard scenario with random seed 9999 for reproducibility testing",
+      "test_purpose": "Reproducibility and baseline performance",
+      "file": "seed_9999.json"
+    },
+    {
+      "name": "minimal_orders",
+      "type": "edge_case",
+      "description": "Minimal scenario with very few orders to test basic functionality",
+      "test_purpose": "Minimal constraint handling and basic solver correctness",
+      "config": {
+        "random_seed": 1001,
+        "num_orders": 5,
+        "sku_percentages": [
+          60,
+          30,
+          10
+        ],
+        "distance_control": {
+          "radius_km": 5,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.95
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 2
+            },
+            "sku_inventory_percentages": [
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      },
+      "file": "minimal_orders.json"
+    },
+    {
+      "name": "maximal_complexity",
+      "type": "edge_case",
+      "description": "Maximum complexity with many orders, vehicles, and warehouses",
+      "test_purpose": "Scalability and performance under high load",
+      "config": {
+        "random_seed": 1002,
+        "num_orders": 100,
+        "sku_percentages": [
+          33,
+          33,
+          34
+        ],
+        "distance_control": {
+          "radius_km": 30,
+          "density_strategy": "uniform",
+          "clustering_factor": 0.3
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 5,
+              "MediumTruck": 4,
+              "HeavyTruck": 3
+            },
+            "sku_inventory_percentages": [
+              70,
+              60,
+              50
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 4,
+              "MediumTruck": 3,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              50,
+              60,
+              70
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 2,
+              "HeavyTruck": 1
+            },
+            "sku_inventory_percentages": [
+              40,
+              50,
+              60
+            ]
+          }
+        ]
+      },
+      "file": "maximal_complexity.json"
+    },
+    {
+      "name": "tight_capacity",
+      "type": "edge_case",
+      "description": "Tight vehicle capacity constraints with heavy items",
+      "test_purpose": "Capacity constraint handling and vehicle selection",
+      "config": {
+        "random_seed": 1003,
+        "num_orders": 30,
+        "sku_percentages": [
+          10,
+          30,
+          60
+        ],
+        "distance_control": {
+          "radius_km": 15,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.7
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 1,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              80,
+              80,
+              80
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "MediumTruck": 1,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              80,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "file": "tight_capacity.json"
+    },
+    {
+      "name": "limited_inventory",
+      "type": "edge_case",
+      "description": "Limited warehouse inventory requiring careful allocation",
+      "test_purpose": "Inventory management and multi-warehouse coordination",
+      "config": {
+        "random_seed": 1004,
+        "num_orders": 40,
+        "sku_percentages": [
+          40,
+          35,
+          25
+        ],
+        "distance_control": {
+          "radius_km": 20,
+          "density_strategy": "uniform",
+          "clustering_factor": 0.5
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              40,
+              30,
+              20
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              30,
+              40,
+              50
+            ]
+          }
+        ]
+      },
+      "file": "limited_inventory.json"
+    },
+    {
+      "name": "sparse_network",
+      "type": "edge_case",
+      "description": "Sparse geographic distribution with long distances",
+      "test_purpose": "Distance constraint handling and route optimization",
+      "config": {
+        "random_seed": 1005,
+        "num_orders": 25,
+        "sku_percentages": [
+          50,
+          30,
+          20
+        ],
+        "distance_control": {
+          "radius_km": 40,
+          "density_strategy": "ring",
+          "clustering_factor": 0.2
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "MediumTruck": 2,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              70,
+              70,
+              70
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "MediumTruck": 2,
+              "HeavyTruck": 1
+            },
+            "sku_inventory_percentages": [
+              70,
+              70,
+              70
+            ]
+          }
+        ]
+      },
+      "file": "sparse_network.json"
+    },
+    {
+      "name": "easy_small",
+      "type": "difficulty_level",
+      "description": "Easy scenario: small problem size, clustered orders, ample resources",
+      "test_purpose": "Basic solver validation and quick testing",
+      "config": {
+        "random_seed": 2001,
+        "num_orders": 10,
+        "sku_percentages": [
+          70,
+          20,
+          10
+        ],
+        "distance_control": {
+          "radius_km": 8,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.9
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 4,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      },
+      "file": "easy_small.json"
+    },
+    {
+      "name": "medium_balanced",
+      "type": "difficulty_level",
+      "description": "Medium scenario: balanced problem with moderate constraints",
+      "test_purpose": "Standard performance benchmarking",
+      "config": {
+        "random_seed": 2002,
+        "num_orders": 50,
+        "sku_percentages": [
+          40,
+          35,
+          25
+        ],
+        "distance_control": {
+          "radius_km": 15,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.6
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 3,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              70,
+              65,
+              60
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2,
+              "HeavyTruck": 1
+            },
+            "sku_inventory_percentages": [
+              60,
+              65,
+              70
+            ]
+          }
+        ]
+      },
+      "file": "medium_balanced.json"
+    },
+    {
+      "name": "hard_large",
+      "type": "difficulty_level",
+      "description": "Hard scenario: large problem size with tight constraints",
+      "test_purpose": "Stress testing and optimization quality",
+      "config": {
+        "random_seed": 2003,
+        "num_orders": 80,
+        "sku_percentages": [
+          25,
+          35,
+          40
+        ],
+        "distance_control": {
+          "radius_km": 25,
+          "density_strategy": "uniform",
+          "clustering_factor": 0.4
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 3,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              50,
+              55,
+              60
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              55,
+              50,
+              55
+            ]
+          }
+        ]
+      },
+      "file": "hard_large.json"
+    },
+    {
+      "name": "single_warehouse_multi_vehicle",
+      "type": "custom_characteristic",
+      "description": "Single warehouse with diverse vehicle fleet",
+      "test_purpose": "Vehicle selection and fleet optimization",
+      "config": {
+        "random_seed": 3001,
+        "num_orders": 35,
+        "sku_percentages": [
+          35,
+          35,
+          30
+        ],
+        "distance_control": {
+          "radius_km": 12,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.7
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 4,
+              "MediumTruck": 4,
+              "HeavyTruck": 3
+            },
+            "sku_inventory_percentages": [
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      },
+      "file": "single_warehouse_multi_vehicle.json"
+    },
+    {
+      "name": "multi_warehouse_coordination",
+      "type": "custom_characteristic",
+      "description": "Multiple warehouses requiring coordination",
+      "test_purpose": "Multi-warehouse allocation and coordination",
+      "config": {
+        "random_seed": 3002,
+        "num_orders": 45,
+        "sku_percentages": [
+          30,
+          40,
+          30
+        ],
+        "distance_control": {
+          "radius_km": 18,
+          "density_strategy": "uniform",
+          "clustering_factor": 0.5
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              60,
+              40,
+              30
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              30,
+              60,
+              40
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "MediumTruck": 1,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              40,
+              30,
+              60
+            ]
+          }
+        ]
+      },
+      "file": "multi_warehouse_coordination.json"
+    },
+    {
+      "name": "clustered_dense",
+      "type": "custom_characteristic",
+      "description": "Highly clustered orders in dense area",
+      "test_purpose": "Clustering algorithm efficiency and route consolidation",
+      "config": {
+        "random_seed": 3003,
+        "num_orders": 60,
+        "sku_percentages": [
+          45,
+          35,
+          20
+        ],
+        "distance_control": {
+          "radius_km": 10,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.95
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 3
+            },
+            "sku_inventory_percentages": [
+              75,
+              75,
+              75
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              75,
+              75,
+              75
+            ]
+          }
+        ]
+      },
+      "file": "clustered_dense.json"
+    },
+    {
+      "name": "uniform_spread",
+      "type": "custom_characteristic",
+      "description": "Uniformly distributed orders across wide area",
+      "test_purpose": "Geographic optimization and distance minimization",
+      "config": {
+        "random_seed": 3004,
+        "num_orders": 40,
+        "sku_percentages": [
+          35,
+          35,
+          30
+        ],
+        "distance_control": {
+          "radius_km": 35,
+          "density_strategy": "uniform",
+          "clustering_factor": 0.1
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "MediumTruck": 3,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              70,
+              70,
+              70
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "MediumTruck": 2,
+              "HeavyTruck": 2
+            },
+            "sku_inventory_percentages": [
+              70,
+              70,
+              70
+            ]
+          }
+        ]
+      },
+      "file": "uniform_spread.json"
+    },
+    {
+      "name": "ring_distribution",
+      "type": "custom_characteristic",
+      "description": "Orders distributed in ring pattern around warehouses",
+      "test_purpose": "Radial routing and warehouse proximity optimization",
+      "config": {
+        "random_seed": 3005,
+        "num_orders": 30,
+        "sku_percentages": [
+          40,
+          35,
+          25
+        ],
+        "distance_control": {
+          "radius_km": 20,
+          "density_strategy": "ring",
+          "clustering_factor": 0.3
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              80,
+              80,
+              80
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 2,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              80,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "file": "ring_distribution.json"
+    },
+    {
+      "name": "imbalanced_sku_demand",
+      "type": "custom_characteristic",
+      "description": "Highly imbalanced SKU demand distribution",
+      "test_purpose": "SKU allocation and inventory balancing",
+      "config": {
+        "random_seed": 3006,
+        "num_orders": 50,
+        "sku_percentages": [
+          70,
+          20,
+          10
+        ],
+        "distance_control": {
+          "radius_km": 15,
+          "density_strategy": "clustered",
+          "clustering_factor": 0.6
+        },
+        "warehouse_configs": [
+          {
+            "vehicle_counts": {
+              "LightVan": 4,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              80,
+              50,
+              30
+            ]
+          },
+          {
+            "vehicle_counts": {
+              "LightVan": 3,
+              "MediumTruck": 2
+            },
+            "sku_inventory_percentages": [
+              50,
+              80,
+              60
+            ]
+          }
+        ]
+      },
+      "file": "imbalanced_sku_demand.json"
+    }
+  ]
+}

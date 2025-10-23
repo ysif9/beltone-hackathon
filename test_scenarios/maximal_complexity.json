@@ -1,0 +1,1284 @@
+{
+  "skus": [
+    {
+      "sku_id": "Light_Item",
+      "weight_kg": 5.0,
+      "volume_m3": 0.02
+    },
+    {
+      "sku_id": "Medium_Item",
+      "weight_kg": 15.0,
+      "volume_m3": 0.06
+    },
+    {
+      "sku_id": "Heavy_Item",
+      "weight_kg": 30.0,
+      "volume_m3": 0.12
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "WH-1",
+      "location_node_id": 29542602,
+      "inventory": {
+        "Light_Item": 318,
+        "Medium_Item": 271,
+        "Heavy_Item": 226
+      },
+      "vehicles": [
+        {
+          "id": "LightVan_WH-1_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-1_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-1_3",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-1_4",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-1_5",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "MediumTruck_WH-1_1",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-1_2",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-1_3",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-1_4",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "HeavyTruck_WH-1_1",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        },
+        {
+          "id": "HeavyTruck_WH-1_2",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        },
+        {
+          "id": "HeavyTruck_WH-1_3",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-1",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        }
+      ]
+    },
+    {
+      "id": "WH-2",
+      "location_node_id": 31272168,
+      "inventory": {
+        "Light_Item": 227,
+        "Medium_Item": 271,
+        "Heavy_Item": 316
+      },
+      "vehicles": [
+        {
+          "id": "LightVan_WH-2_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-2_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-2_3",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-2_4",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "MediumTruck_WH-2_1",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-2_2",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-2_3",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "HeavyTruck_WH-2_1",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        },
+        {
+          "id": "HeavyTruck_WH-2_2",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-2",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        }
+      ]
+    },
+    {
+      "id": "WH-3",
+      "location_node_id": 32521490,
+      "inventory": {
+        "Light_Item": 182,
+        "Medium_Item": 226,
+        "Heavy_Item": 271
+      },
+      "vehicles": [
+        {
+          "id": "LightVan_WH-3_1",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-3_2",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "LightVan_WH-3_3",
+          "type": "LightVan",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 800.0,
+          "capacity_volume_m3": 3.0,
+          "max_distance_km": 100.0,
+          "cost_per_km": 1.0,
+          "fixed_cost": 300.0
+        },
+        {
+          "id": "MediumTruck_WH-3_1",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "MediumTruck_WH-3_2",
+          "type": "MediumTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 1600.0,
+          "capacity_volume_m3": 6.0,
+          "max_distance_km": 150.0,
+          "cost_per_km": 1.25,
+          "fixed_cost": 625.0
+        },
+        {
+          "id": "HeavyTruck_WH-3_1",
+          "type": "HeavyTruck",
+          "home_warehouse_id": "WH-3",
+          "capacity_weight_kg": 5000.0,
+          "capacity_volume_m3": 20.0,
+          "max_distance_km": 200.0,
+          "cost_per_km": 1.5,
+          "fixed_cost": 1200.0
+        }
+      ]
+    }
+  ],
+  "orders": [
+    {
+      "id": "ORD-1",
+      "destination_node_id": 6603331349,
+      "requested_items": {
+        "Light_Item": 5,
+        "Heavy_Item": 6,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-2",
+      "destination_node_id": 6640824738,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Light_Item": 6,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-3",
+      "destination_node_id": 6583447525,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 3,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-4",
+      "destination_node_id": 12057391812,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 6,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-5",
+      "destination_node_id": 6320243114,
+      "requested_items": {
+        "Light_Item": 3,
+        "Heavy_Item": 3,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-6",
+      "destination_node_id": 3945080894,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Heavy_Item": 5,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-7",
+      "destination_node_id": 3336412251,
+      "requested_items": {
+        "Light_Item": 4,
+        "Heavy_Item": 3,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-8",
+      "destination_node_id": 6398105161,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Light_Item": 6,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-9",
+      "destination_node_id": 6594769687,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 6,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-10",
+      "destination_node_id": 3131165927,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Light_Item": 3,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-11",
+      "destination_node_id": 6731796871,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 3,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-12",
+      "destination_node_id": 6627843201,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 3,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-13",
+      "destination_node_id": 6726507644,
+      "requested_items": {
+        "Heavy_Item": 6,
+        "Light_Item": 5,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-14",
+      "destination_node_id": 695799399,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 5,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-15",
+      "destination_node_id": 7198313682,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 4,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-16",
+      "destination_node_id": 6584163809,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 4,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-17",
+      "destination_node_id": 6602409018,
+      "requested_items": {
+        "Light_Item": 5,
+        "Heavy_Item": 4,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-18",
+      "destination_node_id": 273023735,
+      "requested_items": {
+        "Light_Item": 6,
+        "Heavy_Item": 6,
+        "Medium_Item": 5
+      }
+    },
+    {
+      "id": "ORD-19",
+      "destination_node_id": 6378669843,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 6,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-20",
+      "destination_node_id": 6335887183,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 5,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-21",
+      "destination_node_id": 8010894161,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 6,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-22",
+      "destination_node_id": 272487238,
+      "requested_items": {
+        "Light_Item": 4,
+        "Heavy_Item": 4,
+        "Medium_Item": 5
+      }
+    },
+    {
+      "id": "ORD-23",
+      "destination_node_id": 6583447521,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 6,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-24",
+      "destination_node_id": 271201402,
+      "requested_items": {
+        "Light_Item": 5,
+        "Heavy_Item": 5,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-25",
+      "destination_node_id": 6619366155,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Light_Item": 5,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-26",
+      "destination_node_id": 6619233157,
+      "requested_items": {
+        "Light_Item": 3,
+        "Heavy_Item": 5,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-27",
+      "destination_node_id": 7191506008,
+      "requested_items": {
+        "Light_Item": 4,
+        "Heavy_Item": 4,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-28",
+      "destination_node_id": 3301592300,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 4,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-29",
+      "destination_node_id": 7208831114,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 4,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-30",
+      "destination_node_id": 6622319370,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Light_Item": 6,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-31",
+      "destination_node_id": 3948470903,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Heavy_Item": 6,
+        "Light_Item": 4
+      }
+    },
+    {
+      "id": "ORD-32",
+      "destination_node_id": 6505308539,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 3,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-33",
+      "destination_node_id": 6586977695,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Light_Item": 5,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-34",
+      "destination_node_id": 7208830891,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 3,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-35",
+      "destination_node_id": 7168849497,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 3,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-36",
+      "destination_node_id": 7886430283,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Light_Item": 4,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-37",
+      "destination_node_id": 7166149876,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 4,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-38",
+      "destination_node_id": 6403553969,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 6,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-39",
+      "destination_node_id": 493893507,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Light_Item": 6,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-40",
+      "destination_node_id": 12082476993,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 3,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-41",
+      "destination_node_id": 9315280814,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 5,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-42",
+      "destination_node_id": 9197822465,
+      "requested_items": {
+        "Heavy_Item": 6,
+        "Light_Item": 6,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-43",
+      "destination_node_id": 8767678835,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Heavy_Item": 6,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-44",
+      "destination_node_id": 6605746038,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Heavy_Item": 4,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-45",
+      "destination_node_id": 6622319315,
+      "requested_items": {
+        "Heavy_Item": 6,
+        "Light_Item": 3,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-46",
+      "destination_node_id": 7168849543,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 6,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-47",
+      "destination_node_id": 7198300962,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 5,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-48",
+      "destination_node_id": 6584163960,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 5,
+        "Light_Item": 4
+      }
+    },
+    {
+      "id": "ORD-49",
+      "destination_node_id": 6731793151,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 5,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-50",
+      "destination_node_id": 6438260688,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Light_Item": 6,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-51",
+      "destination_node_id": 7198313520,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 6,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-52",
+      "destination_node_id": 8236866821,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 6,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-53",
+      "destination_node_id": 412339698,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 6,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-54",
+      "destination_node_id": 1677098553,
+      "requested_items": {
+        "Heavy_Item": 6,
+        "Light_Item": 4,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-55",
+      "destination_node_id": 6583669011,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 4,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-56",
+      "destination_node_id": 7201338997,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Light_Item": 4,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-57",
+      "destination_node_id": 669144495,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 5,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-58",
+      "destination_node_id": 7151388449,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 5,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-59",
+      "destination_node_id": 344531080,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 4,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-60",
+      "destination_node_id": 6580098366,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 4,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-61",
+      "destination_node_id": 6505535332,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Heavy_Item": 6,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-62",
+      "destination_node_id": 8412329802,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 6,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-63",
+      "destination_node_id": 6644317524,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 4,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-64",
+      "destination_node_id": 3946660128,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 4,
+        "Medium_Item": 5
+      }
+    },
+    {
+      "id": "ORD-65",
+      "destination_node_id": 6640824846,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 5,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-66",
+      "destination_node_id": 6583447414,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 4,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-67",
+      "destination_node_id": 344530999,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 5,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-68",
+      "destination_node_id": 6600445168,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Light_Item": 3,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-69",
+      "destination_node_id": 603126711,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 6,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-70",
+      "destination_node_id": 6605746203,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Heavy_Item": 6,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-71",
+      "destination_node_id": 8422262911,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Light_Item": 6,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-72",
+      "destination_node_id": 8314273703,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Medium_Item": 4,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-73",
+      "destination_node_id": 6616676702,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 3,
+        "Medium_Item": 6
+      }
+    },
+    {
+      "id": "ORD-74",
+      "destination_node_id": 4322363719,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Medium_Item": 6,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-75",
+      "destination_node_id": 273004019,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Heavy_Item": 4,
+        "Light_Item": 4
+      }
+    },
+    {
+      "id": "ORD-76",
+      "destination_node_id": 12744768669,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 3,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-77",
+      "destination_node_id": 1377897620,
+      "requested_items": {
+        "Light_Item": 6,
+        "Medium_Item": 3,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-78",
+      "destination_node_id": 603122342,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 6,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-79",
+      "destination_node_id": 7216087826,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 4,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-80",
+      "destination_node_id": 6583668992,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 6,
+        "Medium_Item": 5
+      }
+    },
+    {
+      "id": "ORD-81",
+      "destination_node_id": 338521062,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Light_Item": 5,
+        "Medium_Item": 3
+      }
+    },
+    {
+      "id": "ORD-82",
+      "destination_node_id": 6594748976,
+      "requested_items": {
+        "Heavy_Item": 3,
+        "Light_Item": 3,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-83",
+      "destination_node_id": 273021284,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Heavy_Item": 5,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-84",
+      "destination_node_id": 6596876403,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Light_Item": 5,
+        "Medium_Item": 4
+      }
+    },
+    {
+      "id": "ORD-85",
+      "destination_node_id": 6396792836,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 3,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-86",
+      "destination_node_id": 8954125824,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 5,
+        "Heavy_Item": 3
+      }
+    },
+    {
+      "id": "ORD-87",
+      "destination_node_id": 270870026,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 4,
+        "Light_Item": 4
+      }
+    },
+    {
+      "id": "ORD-88",
+      "destination_node_id": 330790339,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Light_Item": 5,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-89",
+      "destination_node_id": 6135692104,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 3,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-90",
+      "destination_node_id": 4988391829,
+      "requested_items": {
+        "Heavy_Item": 5,
+        "Medium_Item": 6,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-91",
+      "destination_node_id": 7201338924,
+      "requested_items": {
+        "Light_Item": 3,
+        "Medium_Item": 5,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-92",
+      "destination_node_id": 7208830801,
+      "requested_items": {
+        "Medium_Item": 4,
+        "Heavy_Item": 5,
+        "Light_Item": 4
+      }
+    },
+    {
+      "id": "ORD-93",
+      "destination_node_id": 1684991295,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Heavy_Item": 4,
+        "Light_Item": 5
+      }
+    },
+    {
+      "id": "ORD-94",
+      "destination_node_id": 8767508962,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Medium_Item": 5,
+        "Light_Item": 3
+      }
+    },
+    {
+      "id": "ORD-95",
+      "destination_node_id": 6622319322,
+      "requested_items": {
+        "Medium_Item": 3,
+        "Heavy_Item": 5,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-96",
+      "destination_node_id": 670953425,
+      "requested_items": {
+        "Heavy_Item": 4,
+        "Medium_Item": 5,
+        "Light_Item": 6
+      }
+    },
+    {
+      "id": "ORD-97",
+      "destination_node_id": 512825248,
+      "requested_items": {
+        "Light_Item": 4,
+        "Medium_Item": 5,
+        "Heavy_Item": 4
+      }
+    },
+    {
+      "id": "ORD-98",
+      "destination_node_id": 8767857564,
+      "requested_items": {
+        "Medium_Item": 5,
+        "Light_Item": 3,
+        "Heavy_Item": 5
+      }
+    },
+    {
+      "id": "ORD-99",
+      "destination_node_id": 6375976244,
+      "requested_items": {
+        "Light_Item": 5,
+        "Medium_Item": 3,
+        "Heavy_Item": 6
+      }
+    },
+    {
+      "id": "ORD-100",
+      "destination_node_id": 269842046,
+      "requested_items": {
+        "Medium_Item": 6,
+        "Light_Item": 3,
+        "Heavy_Item": 6
+      }
+    }
+  ],
+  "generation_config": {
+    "num_orders": 100,
+    "num_warehouses": 3,
+    "min_items_per_order": 1,
+    "max_items_per_order": 10,
+    "sku_percentages": [
+      33,
+      33,
+      34
+    ],
+    "warehouse_configs": [
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          50,
+          50,
+          50
+        ]
+      },
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          50,
+          50,
+          50
+        ]
+      },
+      {
+        "vehicle_counts": {
+          "LightVan": 3,
+          "MediumTruck": 2,
+          "HeavyTruck": 1
+        },
+        "sku_inventory_percentages": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "distance_control": {
+      "radius_km": 15,
+      "density_strategy": "clustered",
+      "clustering_factor": 0.7,
+      "ring_count": 3,
+      "min_node_distance": 0.5,
+      "max_orders_per_km2": 0.1
+    },
+    "random_seed": 1002
+  }
+}

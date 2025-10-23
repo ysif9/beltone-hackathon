@@ -1,0 +1,106 @@
+{
+  "test_run_timestamp": "2025-10-23T22:53:52.563108",
+  "solver": "my_solver",
+  "results": [
+    {
+      "scenario_file": "seed_42.json",
+      "scenario_name": "seed_42",
+      "scenario_type": "seed_based",
+      "test_purpose": "Reproducibility and baseline performance",
+      "timestamp": "2025-10-23T22:53:42.356369",
+      "scenario_stats": {
+        "num_orders": 50,
+        "num_vehicles": 12,
+        "num_warehouses": 2,
+        "num_skus": 3
+      },
+      "execution_time_seconds": 0.864,
+      "solver_success": true,
+      "solution_valid": true,
+      "validation_message": "Solution is completely valid",
+      "total_cost": 1920.82,
+      "fixed_cost": 1825.0,
+      "variable_cost": 95.82,
+      "fulfillment_rate": 64.0,
+      "orders_fulfilled": 32,
+      "orders_total": 50,
+      "num_routes": 2,
+      "vehicles_used": 0
+    },
+    {
+      "scenario_file": "medium_balanced.json",
+      "scenario_name": "medium_balanced",
+      "scenario_type": "difficulty_level",
+      "test_purpose": "Standard performance benchmarking",
+      "timestamp": "2025-10-23T22:53:45.080520",
+      "scenario_stats": {
+        "num_orders": 50,
+        "num_vehicles": 19,
+        "num_warehouses": 3,
+        "num_skus": 3
+      },
+      "execution_time_seconds": 0.664,
+      "solver_success": true,
+      "solution_valid": true,
+      "validation_message": "Solution is completely valid",
+      "total_cost": 2789.42,
+      "fixed_cost": 2700.0,
+      "variable_cost": 89.42,
+      "fulfillment_rate": 80.0,
+      "orders_fulfilled": 40,
+      "orders_total": 50,
+      "num_routes": 3,
+      "vehicles_used": 0
+    },
+    {
+      "scenario_file": "tight_capacity.json",
+      "scenario_name": "tight_capacity",
+      "scenario_type": "edge_case",
+      "test_purpose": "Capacity constraint handling and vehicle selection",
+      "timestamp": "2025-10-23T22:53:47.560666",
+      "scenario_stats": {
+        "num_orders": 30,
+        "num_vehicles": 12,
+        "num_warehouses": 3,
+        "num_skus": 3
+      },
+      "execution_time_seconds": 0.356,
+      "solver_success": true,
+      "solution_valid": true,
+      "validation_message": "Solution is completely valid",
+      "total_cost": 2534.62,
+      "fixed_cost": 2450.0,
+      "variable_cost": 84.62,
+      "fulfillment_rate": 100.0,
+      "orders_fulfilled": 30,
+      "orders_total": 30,
+      "num_routes": 3,
+      "vehicles_used": 0
+    },
+    {
+      "scenario_file": "maximal_complexity.json",
+      "scenario_name": "maximal_complexity",
+      "scenario_type": "edge_case",
+      "test_purpose": "Scalability and performance under high load",
+      "timestamp": "2025-10-23T22:53:49.659538",
+      "scenario_stats": {
+        "num_orders": 100,
+        "num_vehicles": 27,
+        "num_warehouses": 3,
+        "num_skus": 3
+      },
+      "execution_time_seconds": 2.86,
+      "solver_success": true,
+      "solution_valid": true,
+      "validation_message": "Solution is completely valid",
+      "total_cost": 4170.27,
+      "fixed_cost": 3975.0,
+      "variable_cost": 195.27,
+      "fulfillment_rate": 48.0,
+      "orders_fulfilled": 48,
+      "orders_total": 100,
+      "num_routes": 7,
+      "vehicles_used": 0
+    }
+  ]
+}
