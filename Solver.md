@@ -426,3 +426,44 @@ sub-VRPTWs P1 and P2, i.e., ϕ = 2. Node j of route R′
 lays within both vicinities Φ4 and Φi where φ = 2. Thus an
 inter-route move between R ∈ P4 and R′ ∈ P2 is performed to evaluate the routing if a vertex j would have been
 assigned to P4 rather than P2.
+
+# Code reference
+
+Algorithm 1 k-medoids
+1: Initialization: Select q customer vertices following (16) as initial medoids.
+2: repeat
+3: Assign each vertex i to the closest cluster Vp∗ , where p
+∗ = arg minp
+(S
+std
+i,mp
+).
+4: Set customer i that is most similar to all customers of that cluster as new medoid following (17).
+5: until {mp, p = 1, . . . , q}t = {mp, p = 1, . . . , q}t+1
+6: return set of customer clusters {Vp}, p = 1, . . . , q
+Algorithm 2 fuzzy c-medoids
+1: Initialization: U
+0
+2: while U
+r − U
+r−1 < ϵ do ▷ Convergence of the degrees of membership
+3: τp =
+Pn
+i=1 µi,Vp
+· τi
+, p = 1, . . . , q
+4: mp = arg mini∈Vc
+(S
+std
+i,p ), p = 1, . . . , q
+5: updated µi,Vp ∀ i ∈ Vc, p = 1, . . . , q following (18)
+6: return U
+r
+, {mp, p = 1, . . . , q}
+Algorithm 3 agglomerative clustering
+1: Let Vp = i ∀ i = 1, . . . , n and let V = {Vp} where p = 1, . . . , n
+2: while |V| ≥ q do
+3: Select cluster-pair (Vp, Vg) based on (23)
+4: Vp∗ = Vp ∪ Vg
+5: V∗ = V ∪ Vp∗ \ {Vp, Vg}
+6: return set of customer clusters V∗
