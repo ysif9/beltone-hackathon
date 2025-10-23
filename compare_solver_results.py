@@ -153,7 +153,7 @@ def main():
     
     # Load results
     baseline_results = load_results('test_results_final.json')
-    solver5_results = load_results('results/test_results_13.json')
+    solver5_results = load_results('test_results.json')
     
     # Create comparison data
     data = create_comparison_dataframe(baseline_results, solver5_results)
