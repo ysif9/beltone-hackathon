@@ -1,13 +1,17 @@
 """
 Contestant solver for the Robin Logistics Environment.
 
-Generates a valid solution using basic assignment and dijkstra-based routing.
-Implements the proposed VRPTW algorithm using K-means, OPTICS, Nearest Neighbor, and 2-opt.
+Implements the article-based VRP optimizer using:
+- Divide-and-conquer with intelligent clustering
+- Capacity-aware, density-driven grouping
+- Neighbor-aware rebalancing
+- Parallel atomic route optimization
+- Near-linear scaling on consumer hardware
 """
 from typing import Dict
 
 from robin_logistics import LogisticsEnvironment
-from solvers.hot_bots_solver_37 import my_solver as solver_35
+from solvers.hot_bots_solver_article import my_solver as article_solver
 
 
 def my_solver(env) -> Dict:
@@ -17,8 +21,8 @@ def my_solver(env) -> Dict:
     Returns:
         A complete solution dict with routes and sequential steps
     """
-    # Use the fixed hot_bots_solver_35 implementation
-    return solver_35(env)
+    # Use the article-based VRP optimizer
+    return article_solver(env)
 
 
 # Alias for backward compatibility with test files

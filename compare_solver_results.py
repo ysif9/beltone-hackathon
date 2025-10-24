@@ -152,8 +152,8 @@ def main():
     """Main function to run the comparison."""
     
     # Load results
-    baseline_results = load_results('results/test_results_21.json')
-    improved_results = load_results('solvers/test_results_37.json')
+    baseline_results = load_results('solvers/test_results_40.json')
+    improved_results = load_results('solvers/optimized_40_3.json')
     
     # Create comparison data
     data = create_comparison_dataframe(baseline_results, improved_results)
@@ -181,7 +181,7 @@ def main():
     fulfillment_wins = len([d for d in data if d['fulfillment_difference'] > 0])
     time_wins = len([d for d in data if d['time_difference'] < 0])
 
-    print(f"philo vs Baseline:")
+    print(f"philo vs lotfy:")
     print(f"  • Lower cost in {cost_wins}/{len(data)} scenarios ({cost_wins/len(data)*100:.1f}%)")
     print(f"  • Higher fulfillment in {fulfillment_wins}/{len(data)} scenarios ({fulfillment_wins/len(data)*100:.1f}%)")
     print(f"  • Faster execution in {time_wins}/{len(data)} scenarios ({time_wins/len(data)*100:.1f}%)")

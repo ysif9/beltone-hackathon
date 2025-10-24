@@ -1,6 +1,12 @@
 """
 Test script to validate individual routes using validate_route_steps.
 """
+import sys
+from pathlib import Path
+
+# Add parent directory to path to import solver
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from robin_logistics import LogisticsEnvironment
 from solver import solver
 
