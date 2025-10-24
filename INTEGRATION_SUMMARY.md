@@ -173,7 +173,7 @@ my_solver()
 
 ```python
 from robin_logistics import LogisticsEnvironment
-from solvers.unified_modular_solver import my_solver
+from solvers.hot_bots_solver_35 import my_solver
 
 env = LogisticsEnvironment()
 env.generate_new_scenario(seed=42)
@@ -184,7 +184,7 @@ solution = my_solver(env)  # Automatically uses best strategy
 ### Custom Configuration
 
 ```python
-from solvers.unified_modular_solver import SolverConfig, solve_with_config
+from solvers.hot_bots_solver_35 import SolverConfig, solve_with_config
 
 config = SolverConfig()
 config.clustering_method = 'greedy'

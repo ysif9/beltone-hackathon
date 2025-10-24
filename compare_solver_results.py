@@ -48,13 +48,13 @@ def create_comparison_dataframe(baseline_results: Dict, solver_results: Dict) ->
             'baseline_time': baseline['execution_time_seconds'],
             
             # Hot Bots Solver 5 metrics
-            'solver5_cost': solver['total_cost'],
-            'solver5_fixed_cost': solver['fixed_cost'],
-            'solver5_variable_cost': solver['variable_cost'],
-            'solver5_fulfillment': solver['fulfillment_rate'],
-            'solver5_orders_fulfilled': solver['orders_fulfilled'],
-            'solver5_routes': solver['num_routes'],
-            'solver5_time': solver['execution_time_seconds'],
+            'improved_cost': solver['total_cost'],
+            'improved_fixed_cost': solver['fixed_cost'],
+            'improved_variable_cost': solver['variable_cost'],
+            'improved_fulfillment': solver['fulfillment_rate'],
+            'improved_orders_fulfilled': solver['orders_fulfilled'],
+            'improved_routes': solver['num_routes'],
+            'improved_time': solver['execution_time_seconds'],
         }
         
         # Calculate differences and ratios
@@ -84,17 +84,17 @@ def print_summary_statistics(data: List[Dict]):
     print("-" * 80)
 
     baseline_avg_cost = sum(d['baseline_cost'] for d in data) / len(data)
-    solver5_avg_cost = sum(d['solver5_cost'] for d in data) / len(data)
+    improved_avg_cost = sum(d['improved_cost'] for d in data) / len(data)
     baseline_avg_fulfillment = sum(d['baseline_fulfillment'] for d in data) / len(data)
-    solver5_avg_fulfillment = sum(d['solver5_fulfillment'] for d in data) / len(data)
+    improved_avg_fulfillment = sum(d['improved_fulfillment'] for d in data) / len(data)
     baseline_avg_time = sum(d['baseline_time'] for d in data) / len(data)
-    solver5_avg_time = sum(d['solver5_time'] for d in data) / len(data)
+    improved_avg_time = sum(d['improved_time'] for d in data) / len(data)
     
-    print(f"{'Metric':<25} {'Baseline':<15} {'Hot Bots 5':<15} {'Difference':<15} {'% Change':<15}")
+    print(f"{'Metric':<25} {'Baseline':<15} {'improved':<15} {'Difference':<15} {'% Change':<15}")
     print("-" * 85)
-    print(f"{'Average Cost':<25} {baseline_avg_cost:<15.2f} {solver5_avg_cost:<15.2f} {solver5_avg_cost - baseline_avg_cost:<15.2f} {((solver5_avg_cost / baseline_avg_cost - 1) * 100):<15.1f}%")
-    print(f"{'Average Fulfillment':<25} {baseline_avg_fulfillment:<15.1f}% {solver5_avg_fulfillment:<15.1f}% {solver5_avg_fulfillment - baseline_avg_fulfillment:<15.1f}% {((solver5_avg_fulfillment / baseline_avg_fulfillment - 1) * 100):<15.1f}%")
-    print(f"{'Average Exec Time':<25} {baseline_avg_time:<15.3f}s {solver5_avg_time:<15.3f}s {solver5_avg_time - baseline_avg_time:<15.3f}s {((solver5_avg_time / baseline_avg_time - 1) * 100):<15.1f}%")
+    print(f"{'Average Cost':<25} {baseline_avg_cost:<15.2f} {improved_avg_cost:<15.2f} {improved_avg_cost - baseline_avg_cost:<15.2f} {((improved_avg_cost / baseline_avg_cost - 1) * 100):<15.1f}%")
+    print(f"{'Average Fulfillment':<25} {baseline_avg_fulfillment:<15.1f}% {improved_avg_fulfillment:<15.1f}% {improved_avg_fulfillment - baseline_avg_fulfillment:<15.1f}% {((improved_avg_fulfillment / baseline_avg_fulfillment - 1) * 100):<15.1f}%")
+    print(f"{'Average Exec Time':<25} {baseline_avg_time:<15.3f}s {improved_avg_time:<15.3f}s {improved_avg_time - baseline_avg_time:<15.3f}s {((improved_avg_time / baseline_avg_time - 1) * 100):<15.1f}%")
     
     # Performance by scenario type
     print("\n" + "-" * 80)
@@ -107,15 +107,15 @@ def print_summary_statistics(data: List[Dict]):
         print(f"\n{scenario_type.upper().replace('_', ' ')} ({len(type_data)} scenarios):")
 
         baseline_cost = sum(d['baseline_cost'] for d in type_data) / len(type_data)
-        solver5_cost = sum(d['solver5_cost'] for d in type_data) / len(type_data)
+        improved_cost = sum(d['improved_cost'] for d in type_data) / len(type_data)
         baseline_fulfillment = sum(d['baseline_fulfillment'] for d in type_data) / len(type_data)
-        solver5_fulfillment = sum(d['solver5_fulfillment'] for d in type_data) / len(type_data)
+        improved_fulfillment = sum(d['improved_fulfillment'] for d in type_data) / len(type_data)
         baseline_time = sum(d['baseline_time'] for d in type_data) / len(type_data)
-        solver5_time = sum(d['solver5_time'] for d in type_data) / len(type_data)
+        improved_time = sum(d['improved_time'] for d in type_data) / len(type_data)
 
-        print(f"  Cost:        Baseline: {baseline_cost:.2f}, Hot Bots 5: {solver5_cost:.2f} ({((solver5_cost/baseline_cost-1)*100):+.1f}%)")
-        print(f"  Fulfillment: Baseline: {baseline_fulfillment:.1f}%, Hot Bots 5: {solver5_fulfillment:.1f}% ({solver5_fulfillment-baseline_fulfillment:+.1f}%)")
-        print(f"  Exec Time:   Baseline: {baseline_time:.3f}s, Hot Bots 5: {solver5_time:.3f}s ({((solver5_time/baseline_time-1)*100):+.1f}%)")
+        print(f"  Cost:        Baseline: {baseline_cost:.2f}, improved: {improved_cost:.2f} ({((improved_cost/baseline_cost-1)*100):+.1f}%)")
+        print(f"  Fulfillment: Baseline: {baseline_fulfillment:.1f}%, improved: {improved_fulfillment:.1f}% ({improved_fulfillment-baseline_fulfillment:+.1f}%)")
+        print(f"  Exec Time:   Baseline: {baseline_time:.3f}s, improved: {improved_time:.3f}s ({((improved_time/baseline_time-1)*100):+.1f}%)")
 
 def print_detailed_comparison(data: List[Dict]):
     """Print detailed scenario-by-scenario comparison."""
@@ -134,9 +134,9 @@ def print_detailed_comparison(data: List[Dict]):
         routes_delta = row['routes_difference']
         
         # Determine winner based on multiple criteria
-        cost_winner = "Baseline" if cost_delta > 0 else "Hot Bots 5"
-        fulfill_winner = "Hot Bots 5" if fulfill_delta > 0 else "Baseline"
-        time_winner = "Hot Bots 5" if time_delta < 0 else "Baseline"
+        cost_winner = "Baseline" if cost_delta > 0 else "improved"
+        fulfill_winner = "improved" if fulfill_delta > 0 else "Baseline"
+        time_winner = "improved" if time_delta < 0 else "Baseline"
         
         # Overall winner (prioritize fulfillment, then cost, then time)
         if abs(fulfill_delta) > 5:  # Significant fulfillment difference
@@ -153,10 +153,10 @@ def main():
     
     # Load results
     baseline_results = load_results('results/test_results_21.json')
-    solver5_results = load_results('solvers/test_results_31.json')
+    improved_results = load_results('solvers/test_results_37.json')
     
     # Create comparison data
-    data = create_comparison_dataframe(baseline_results, solver5_results)
+    data = create_comparison_dataframe(baseline_results, improved_results)
 
     # Print analysis
     print_summary_statistics(data)

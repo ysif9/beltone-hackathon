@@ -7,6 +7,7 @@ Implements the proposed VRPTW algorithm using K-means, OPTICS, Nearest Neighbor,
 from typing import Dict
 
 from robin_logistics import LogisticsEnvironment
+from solvers.hot_bots_solver_37 import my_solver as solver_35
 
 
 def my_solver(env) -> Dict:
@@ -16,9 +17,8 @@ def my_solver(env) -> Dict:
     Returns:
         A complete solution dict with routes and sequential steps
     """
-    # Use the hybrid implementation
-
-    return solution
+    # Use the fixed hot_bots_solver_35 implementation
+    return solver_35(env)
 
 
 # Alias for backward compatibility with test files

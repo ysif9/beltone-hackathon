@@ -9,7 +9,7 @@ This script demonstrates:
 """
 
 from robin_logistics import LogisticsEnvironment
-from solvers.unified_modular_solver import my_solver
+from solvers.hot_bots_solver_35 import my_solver
 import json
 import os
 

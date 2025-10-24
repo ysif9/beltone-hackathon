@@ -1,0 +1,45 @@
+------------------------------------------------------------------------------------------------------------------------
+DETAILED SCENARIO COMPARISON
+------------------------------------------------------------------------------------------------------------------------
+Scenario                  Type            Cost Δ     Fulfill Δ    Time Δ     Routes Δ   Winner    
+------------------------------------------------------------------------------------------------------------------------
+seed_42                   seed_based      919        -4.0        % -3.354    s 3          Baseline  
+seed_123                  seed_based      -633       0.0         % -0.027    s -2         improved  
+seed_456                  seed_based      -2242      0.0         % -0.246    s -5         improved  
+seed_789                  seed_based      -1564      0.0         % -0.110    s -4         improved  
+seed_1000                 seed_based      -2200      0.0         % -0.100    s -5         improved  
+seed_2024                 seed_based      -2188      0.0         % 0.009     s -5         improved  
+seed_3141                 seed_based      -1559      0.0         % 0.007     s -4         improved  
+seed_5678                 seed_based      -1876      0.0         % -0.044    s -4         improved  
+seed_9999                 seed_based      961        0.0         % 0.367     s 3          Baseline  
+minimal_orders            edge_case       0          0.0         % 0.071     s 0          Baseline  
+maximal_complexity        edge_case       1374       6.0         % 2.358     s 3          improved  
+tight_capacity            edge_case       1          0.0         % 0.062     s 0          Baseline  
+limited_inventory         edge_case       0          0.0         % -0.530    s 0          improved  
+sparse_network            edge_case       -1227      4.0         % -0.575    s -2         improved  
+easy_small                difficulty_level 304        0.0         % -0.003    s 1          Baseline  
+medium_balanced           difficulty_level 4345       0.0         % -0.677    s 7          Baseline  
+hard_large                difficulty_level 0          0.0         % -21.114   s 0          improved  
+single_warehouse_multi_vehicle custom_characteristic -642       0.0         % -0.069    s -1         improved  
+multi_warehouse_coordination custom_characteristic -6         -15.6       % -0.922    s 0          Baseline  
+clustered_dense           custom_characteristic -38        -1.7        % 0.256     s 0          Baseline  
+uniform_spread            custom_characteristic -4923      -17.5       % -1.942    s -5         Baseline  
+ring_distribution         custom_characteristic -684       -20.0       % -0.735    s -2         Baseline  
+imbalanced_sku_demand     custom_characteristic 5          0.0         % -0.215    s 0          improved  
+
+✓ Detailed comparison saved to solver_comparison.csv
+
+====================================================================================================
+KEY INSIGHTS
+====================================================================================================
+philo vs Baseline:
+  • Lower cost in 13/23 scenarios (56.5%)
+  • Higher fulfillment in 2/23 scenarios (8.7%)
+  • Faster execution in 16/23 scenarios (69.6%)
+
+Average Changes:
+  • Cost: -516.30 (-10.0%)
+  • Fulfillment: -2.1%
+  • Execution Time: -1.197s (-36.4%)
+
+Process finished with exit code 0

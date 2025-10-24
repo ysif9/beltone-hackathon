@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from robin_logistics import LogisticsEnvironment
-from solvers.unified_modular_solver import my_solver
+from solvers.hot_bots_solver_35 import my_solver
 
 
 def test_single_scenario(scenario_file: str = None):
