@@ -294,12 +294,12 @@ else:
 
 Based on testing across 23 diverse scenarios:
 
-| Solver | Avg Fulfillment | Avg Cost | Avg Speed | Perfect Scores |
-||--|||-|
-| **Solver 40** | **98.07%**      | $4,490.11 | 3.092s | **13/23**      |
-| **Solver 18** | 83.05% | **$2,849.81** | 0.434s | 12/23 |
-| Solver 5 | 81.45% | $3,099.57 | 0.247s | 9/23 |
-| Solver 13 | 80.58% | $3,109.14 | **0.111s** | 7/23 |
+| Solver        | Avg Fulfillment | Avg Cost      | Avg Speed  | Perfect Scores |
+|---------------|-----------------|---------------|------------|----------------|
+| **Solver 40** | **98.07%**      | $4,490.11     | 3.092s     | **13/23**      |
+| **Solver 18** | 83.05%          | **$2,849.81** | 0.434s     | 12/23          |
+| Solver 5      | 81.45%          | $3,099.57     | 0.247s     | 9/23           |
+| Solver 13     | 80.58%          | $3,109.14     | **0.111s** | 7/23           |
 
 ### Solver Highlights
 
