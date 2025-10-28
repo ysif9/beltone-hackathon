@@ -152,8 +152,8 @@ def main():
     """Main function to run the comparison."""
     
     # Load results
-    baseline_results = load_results('solvers/test_results_40.json')
-    improved_results = load_results('solvers/optimized_40_3.json')
+    baseline_results = load_results('solvers/yousif_sub.json')
+    improved_results = load_results('../results/philo_sub.json')
     
     # Create comparison data
     data = create_comparison_dataframe(baseline_results, improved_results)
@@ -164,7 +164,7 @@ def main():
 
     # Save detailed comparison to CSV
     import csv
-    with open('solver_comparison.csv', 'w', newline='') as csvfile:
+    with open('../solver_comparison.csv', 'w', newline='') as csvfile:
         if data:
             fieldnames = data[0].keys()
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)

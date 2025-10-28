@@ -1,1 +1,0 @@
-Scenario Score=Your Scenario Cost + Benchmark Solver Cost × (100 − Your Fulfillment %)

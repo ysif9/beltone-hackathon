@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+##!/usr/bin/env python3
 """
 Consolidated VRP Solver - Single File Submission
 Auto-generated from /solver directory
@@ -8,13 +8,15 @@ All relative imports have been resolved and duplicate imports removed.
 """
 
 # Standard library imports
-import functools
 import heapq
+import json
 import math
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from datetime import datetime
 from itertools import permutations
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 # Third-party imports
@@ -25,6 +27,10 @@ from sklearn.preprocessing import StandardScaler
 
 # Global cache for order weight/volume calculations
 _order_weight_volume_cache = {}
+
+# Debug logging flag - set to True to enable detailed logging
+DEBUG_LOGGING = True
+DEBUG_LOG_DIR = Path("debug_logs")
 
 
 
@@ -145,6 +151,32 @@ def get_solver_config(env: LogisticsEnvironment) -> SolverConfig:
     return config
 
 
+def _create_fallback_config(clustering_method: str, route_construction: str,
+                           order_count: int, total_vehicles: int, **kwargs) -> SolverConfig:
+    """Helper to create a fallback configuration with common defaults.
+
+    Args:
+        clustering_method: Clustering method to use
+        route_construction: Route construction method
+        order_count: Number of orders
+        total_vehicles: Total number of vehicles
+        **kwargs: Additional configuration overrides
+
+    Returns:
+        SolverConfig instance
+    """
+    config = SolverConfig()
+    config.clustering_method = clustering_method
+    config.route_construction = route_construction
+    config.local_search_method = 'all' if order_count < 80 else '2-opt'
+
+    # Apply any overrides
+    for key, value in kwargs.items():
+        setattr(config, key, value)
+
+    return config
+
+
 def get_fallback_configs(env: LogisticsEnvironment, base_config: SolverConfig) -> List[SolverConfig]:
     """Generate alternative solver configurations for fallback strategies.
 
@@ -158,59 +190,35 @@ def get_fallback_configs(env: LogisticsEnvironment, base_config: SolverConfig) -
     order_count = len(env.get_all_order_ids())
     total_vehicles = sum(len(wh.vehicles) for wh in env.warehouses.values())
 
-    fallback_configs = []
+    fallback_configs = [
+        # Strategy 0: Pure solver 21 logic (most reliable fallback)
+        _create_fallback_config('solver21_pure', 'solver21', order_count, total_vehicles,
+                               max_iterations=1, no_improvement_limit=1),
 
-    # Strategy 0: Use pure solver 21 logic (vehicle-centric greedy)
-    # This is the most reliable fallback for problematic cases
-    config0 = SolverConfig()
-    config0.clustering_method = 'solver21_pure'  # Special flag to use solver 21 directly
-    config0.route_construction = 'solver21'
-    config0.max_iterations = 1  # Solver 21 doesn't iterate
-    config0.no_improvement_limit = 1
-    fallback_configs.append(config0)
+        # Strategy 1: K-means clustering with solver21 route construction
+        _create_fallback_config('k-means', 'solver21', order_count, total_vehicles,
+                               num_clusters=max(3, min(total_vehicles // 2, order_count // 6)),
+                               max_iterations=5, no_improvement_limit=2),
 
-    # Strategy 1: K-means clustering with solver21 route construction
-    config1 = SolverConfig()
-    config1.clustering_method = 'k-means'
-    config1.num_clusters = max(3, min(total_vehicles // 2, order_count // 6))
-    config1.route_construction = 'solver21'
-    config1.max_iterations = 5
-    config1.no_improvement_limit = 2
-    config1.local_search_method = 'all' if order_count < 80 else '2-opt'
-    fallback_configs.append(config1)
+        # Strategy 2: Binary tree clustering with volume constraints
+        _create_fallback_config('binary-tree', 'solver21', order_count, total_vehicles,
+                               use_binary_tree=True, volume_constraint=2.8,
+                               max_iterations=5, no_improvement_limit=2),
 
-    # Strategy 2: Binary tree clustering with volume constraints
-    config2 = SolverConfig()
-    config2.clustering_method = 'binary-tree'
-    config2.use_binary_tree = True
-    config2.volume_constraint = 2.8
-    config2.route_construction = 'solver21'
-    config2.max_iterations = 5
-    config2.no_improvement_limit = 2
-    config2.local_search_method = 'all' if order_count < 80 else '2-opt'
-    fallback_configs.append(config2)
+        # Strategy 3: OPTICS clustering (density-based)
+        _create_fallback_config('optics', 'hybrid', order_count, total_vehicles,
+                               max_iterations=10, no_improvement_limit=3,
+                               local_search_method='2-opt'),
 
-    # Strategy 3: OPTICS clustering (density-based)
-    config3 = SolverConfig()
-    config3.clustering_method = 'optics'
-    config3.route_construction = 'hybrid'
-    config3.max_iterations = 10
-    config3.no_improvement_limit = 3
-    config3.local_search_method = '2-opt'
-    fallback_configs.append(config3)
+        # Strategy 4: Hybrid approach with optimal routing
+        _create_fallback_config('k-means', 'optimal', order_count, total_vehicles,
+                               num_clusters=max(2, total_vehicles // 3),
+                               max_route_size_for_optimal=10,
+                               max_iterations=5, no_improvement_limit=2,
+                               local_search_method='all')
+    ]
 
-    # Strategy 4: Hybrid approach with optimal routing for small clusters
-    config4 = SolverConfig()
-    config4.clustering_method = 'k-means'
-    config4.num_clusters = max(2, total_vehicles // 3)
-    config4.route_construction = 'optimal'
-    config4.max_route_size_for_optimal = 10  # More aggressive optimal routing
-    config4.max_iterations = 5
-    config4.no_improvement_limit = 2
-    config4.local_search_method = 'all'
-    fallback_configs.append(config4)
-
-    return fallback_configs[:base_config.max_fallback_strategies + 1]  # +1 for solver21_pure
+    return fallback_configs[:base_config.max_fallback_strategies + 1]
 
 
 
@@ -667,8 +675,6 @@ def solver_21(env: LogisticsEnvironment) -> Dict:
 def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Calculate haversine distance between two geographic coordinates.
 
-    Optimized version using the haversine formula directly.
-
     Args:
         lat1, lon1: First point coordinates
         lat2, lon2: Second point coordinates
@@ -692,13 +698,6 @@ def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
     c = 2 * math.asin(math.sqrt(max(0.0, min(1.0, a))))  # Clamp to avoid numerical errors
 
     return R * c
-
-
-@functools.lru_cache(maxsize=10000)
-def cached_haversine_distance(node1_id: int, lat1: float, lon1: float,
-                              node2_id: int, lat2: float, lon2: float) -> float:
-    """Cached version of haversine distance."""
-    return haversine_distance(lat1, lon1, lat2, lon2)
 
 
 def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int,
@@ -759,47 +758,8 @@ def dijkstra_shortest_path(env, adjacency_list: Dict, start_node: int,
     return None
 
 
-def bfs_shortest_path(start_node: int, end_node: int,
-                      adjacency_list: Dict[int, List[int]]) -> Optional[List[int]]:
-    """Find shortest path using BFS (unweighted).
-
-    Args:
-        start_node: Starting node ID
-        end_node: Target node ID
-        adjacency_list: Graph adjacency list
-
-    Returns:
-        List of node IDs or None if no path exists
-    """
-    if start_node == end_node:
-        return [start_node]
-
-    queue = deque([start_node])
-    visited = {start_node}
-    parent_map = {start_node: None}
-
-    while queue:
-        current_node = queue.popleft()
-
-        if current_node == end_node:
-            break
-
-        for neighbor in adjacency_list.get(current_node, []):
-            if neighbor not in visited:
-                visited.add(neighbor)
-                parent_map[neighbor] = current_node
-                queue.append(neighbor)
-
-    if end_node not in parent_map:
-        return None
-
-    path = []
-    current = end_node
-    while current is not None:
-        path.append(current)
-        current = parent_map.get(current)
-
-    return path[::-1]
+# BFS function moved to utils.py to avoid duplication
+# Import from utils if needed: from solver.utils import bfs as bfs_shortest_path
 
 
 # Cache for order weight/volume calculations
@@ -985,6 +945,31 @@ def extract_customer_features(env, order_id: str, depot_node_id: int) -> Custome
     )
 
 
+def _calculate_inventory_score(warehouse, order) -> tuple:
+    """Calculate inventory availability score for an order.
+
+    Args:
+        warehouse: Warehouse object
+        order: Order object
+
+    Returns:
+        Tuple of (has_full_inventory, has_partial_inventory, partial_count)
+    """
+    has_full_inventory = True
+    has_partial_inventory = False
+    partial_count = 0
+
+    for sku_id, qty in order.requested_items.items():
+        stock = warehouse.inventory.get(sku_id, 0)
+        if stock < qty:
+            has_full_inventory = False
+        if stock > 0:
+            has_partial_inventory = True
+            partial_count += min(stock, qty)
+
+    return has_full_inventory, has_partial_inventory, partial_count
+
+
 def allocate_orders_to_warehouses(env) -> Dict[str, str]:
     """Allocate orders to warehouses based on distance and inventory.
 
@@ -1003,10 +988,10 @@ def allocate_orders_to_warehouses(env) -> Dict[str, str]:
     order_allocations = {}
 
     # Pre-compute warehouse coordinates
-    warehouse_coords = {}
-    for warehouse_id, warehouse in env.warehouses.items():
-        wh_node = env.nodes[warehouse.location.id]
-        warehouse_coords[warehouse_id] = (wh_node.lat, wh_node.lon)
+    warehouse_coords = {
+        warehouse_id: (env.nodes[warehouse.location.id].lat, env.nodes[warehouse.location.id].lon)
+        for warehouse_id, warehouse in env.warehouses.items()
+    }
 
     for order_id in env.get_all_order_ids():
         order = env.orders[order_id]
@@ -1015,68 +1000,43 @@ def allocate_orders_to_warehouses(env) -> Dict[str, str]:
 
         best_warehouse = None
         best_score = float('inf')
-
-        # Track warehouses with partial inventory
         partial_warehouses = []
 
         for warehouse_id, warehouse in env.warehouses.items():
-            # Check if warehouse has FULL inventory
-            has_full_inventory = True
-            has_partial_inventory = False
-            partial_count = 0
-
-            for sku_id, qty in order.requested_items.items():
-                stock = warehouse.inventory.get(sku_id, 0)
-                if stock < qty:
-                    has_full_inventory = False
-                if stock > 0:
-                    has_partial_inventory = True
-                    partial_count += min(stock, qty)
+            has_full_inventory, has_partial_inventory, partial_count = _calculate_inventory_score(warehouse, order)
 
             # Calculate distance using cached coordinates
             wh_lat, wh_lon = warehouse_coords[warehouse_id]
             distance = haversine_distance(wh_lat, wh_lon, order_lat, order_lon)
 
             if has_full_inventory:
-                # Score: distance (lower is better)
                 # Penalize low inventory
-                inventory_penalty = 0
-                for sku_id, qty in order.requested_items.items():
-                    stock = warehouse.inventory.get(sku_id, 0)
-                    if stock < qty * 2:  # Low stock
-                        inventory_penalty += 10
-
+                inventory_penalty = sum(10 for sku_id, qty in order.requested_items.items()
+                                       if warehouse.inventory.get(sku_id, 0) < qty * 2)
                 score = distance + inventory_penalty
 
                 if score < best_score:
                     best_score = score
                     best_warehouse = warehouse_id
             elif has_partial_inventory:
-                # Track for fallback
                 partial_warehouses.append((warehouse_id, distance, partial_count))
 
         # If no warehouse has full inventory, try the one with most partial inventory
         if not best_warehouse and partial_warehouses:
-            # Sort by: most items available, then closest distance
             partial_warehouses.sort(key=lambda x: (-x[2], x[1]))
             best_warehouse = partial_warehouses[0][0]
 
+        # Final fallback: assign to closest warehouse with vehicles
+        if not best_warehouse:
+            best_warehouse = min(
+                ((wh_id, haversine_distance(*warehouse_coords[wh_id], order_lat, order_lon))
+                 for wh_id, wh in env.warehouses.items() if wh.vehicles),
+                key=lambda x: x[1],
+                default=(None, None)
+            )[0]
+
         if best_warehouse:
             order_allocations[order_id] = best_warehouse
-        else:
-            # Final fallback: assign to closest warehouse with vehicles
-            # This allows the solver to attempt multi-warehouse sourcing
-            min_dist = float('inf')
-            for warehouse_id, warehouse in env.warehouses.items():
-                if warehouse.vehicles:
-                    wh_lat, wh_lon = warehouse_coords[warehouse_id]
-                    distance = haversine_distance(wh_lat, wh_lon, order_lat, order_lon)
-                    if distance < min_dist:
-                        min_dist = distance
-                        best_warehouse = warehouse_id
-
-            if best_warehouse:
-                order_allocations[order_id] = best_warehouse
 
     return order_allocations
 
@@ -1767,7 +1727,7 @@ def construct_route_steps_solver21(env, vehicle_id: str, ordered_order_ids: List
             continue
 
         # Find path between nodes
-        path_segment = bfs_shortest_path(start_node, end_node, adjacency_list)
+        path_segment = bfs(start_node, end_node, adjacency_list)
         if not path_segment:
             return None
 
@@ -1880,7 +1840,7 @@ def construct_route_steps(env, vehicle_id: str, ordered_order_ids: List[str],
         if prev_node != delivery_node:
             path = dijkstra_shortest_path(env, adjacency_list, prev_node, delivery_node)
             if not path:
-                path = bfs_shortest_path(prev_node, delivery_node, adjacency_list)
+                path = bfs(prev_node, delivery_node, adjacency_list)
 
             if not path:
                 return None  # No path found
@@ -1922,7 +1882,7 @@ def construct_route_steps(env, vehicle_id: str, ordered_order_ids: List[str],
     if last_node != warehouse_node:
         path = dijkstra_shortest_path(env, adjacency_list, last_node, warehouse_node)
         if not path:
-            path = bfs_shortest_path(last_node, warehouse_node, adjacency_list)
+            path = bfs(last_node, warehouse_node, adjacency_list)
 
         if not path:
             # Cannot find path back to warehouse - route is infeasible
@@ -1949,6 +1909,45 @@ def construct_route_steps(env, vehicle_id: str, ordered_order_ids: List[str],
 
     haversine_distance, calculate_solution_cost, two_opt_optimization, optimal_route_small, \
     construct_route_steps_solver21
+
+
+def _construct_batch_route(env, vehicle_id: str, batch: List[str], warehouse_id: str,
+                           warehouse_node: int, adjacency_list: Dict, config: SolverConfig) -> Optional[Dict]:
+    """Helper function to construct route for a batch of orders.
+
+    Consolidates the repeated route construction logic.
+
+    Args:
+        env: LogisticsEnvironment instance
+        vehicle_id: Vehicle ID
+        batch: List of order IDs
+        warehouse_id: Warehouse ID
+        warehouse_node: Warehouse node ID
+        adjacency_list: Road network
+        config: Solver configuration
+
+    Returns:
+        Route dict or None if infeasible
+    """
+    if config.route_construction == 'solver21':
+        # Use solver 21's hybrid approach with first-visit-only construction
+        if len(batch) <= config.max_route_size_for_optimal:
+            ordered_batch = optimal_route_small(env, batch, warehouse_node)
+        else:
+            ordered_batch = nearest_neighbor_route(env, batch, warehouse_node, adjacency_list)
+        return construct_route_steps_solver21(env, vehicle_id, ordered_batch, warehouse_id, adjacency_list)
+
+    # For optimal and hybrid, use optimal routing for small batches
+    if len(batch) <= config.max_route_size_for_optimal and config.route_construction in ['optimal', 'hybrid']:
+        ordered_batch = optimal_route_small(env, batch, warehouse_node)
+    else:
+        ordered_batch = nearest_neighbor_route(env, batch, warehouse_node, adjacency_list)
+
+    # Apply local search if configured
+    if config.local_search_method in ['2-opt', 'all']:
+        ordered_batch = two_opt_optimization(env, ordered_batch, warehouse_node)
+
+    return construct_route_steps(env, vehicle_id, ordered_batch, warehouse_id, adjacency_list)
 
 
 def improve_solution(solution: Dict[str, Any], env: LogisticsEnvironment,
@@ -1998,78 +1997,20 @@ def improve_solution(solution: Dict[str, Any], env: LogisticsEnvironment,
                 vehicle = available_vehicles[vehicle_idx]
 
                 # Try to fit as many orders as possible - OPTIMIZED PACKING
-                batch = []
-                batch_weight = 0.0
-                batch_volume = 0.0
-
-                # Cache vehicle capacities
-                vehicle_cap_weight = vehicle.capacity_weight
-                vehicle_cap_volume = vehicle.capacity_volume
-
-                # Sort remaining orders by size (smallest first) for better bin packing
-                remaining_with_size = []
-                for order_id in remaining:
-                    w, v = calculate_order_weight_volume(env, order_id)
-                    remaining_with_size.append((order_id, w, v))
-
-                # Try smallest orders first to maximize count
-                remaining_with_size.sort(key=lambda x: (x[1] + x[2]))
-
-                for order_id, w, v in remaining_with_size:
-                    # Use <= to maximize capacity utilization
-                    # Add small epsilon for floating point tolerance
-                    if (batch_weight + w <= vehicle_cap_weight * 1.001 and
-                            batch_volume + v <= vehicle_cap_volume * 1.001):
-                        batch.append(order_id)
-                        batch_weight += w
-                        batch_volume += v
+                batch = _pack_orders_into_vehicle(env, vehicle, remaining)
 
                 if not batch:
                     vehicle_idx += 1
                     continue
 
                 # Construct route for this batch
-                if config.route_construction == 'solver21':
-                    # Use solver 21's hybrid approach with first-visit-only construction
-                    # Hybrid: optimal for small, NN for large
-                    if len(batch) <= config.max_route_size_for_optimal:
-                        ordered_batch = optimal_route_small(env, batch, warehouse_node)
-                    else:
-                        ordered_batch = nearest_neighbor_route(env, batch, warehouse_node,
-                                                               adjacency_list)
-
-                    # Use solver 21's robust route construction
-                    route = construct_route_steps_solver21(env, vehicle.id, ordered_batch,
-                                                           warehouse_id, adjacency_list)
-                elif config.route_construction == 'optimal' and \
-                        len(batch) <= config.max_route_size_for_optimal:
-                    ordered_batch = optimal_route_small(env, batch, warehouse_node)
-                    # Apply local search
-                    if config.local_search_method in ['2-opt', 'all']:
-                        ordered_batch = two_opt_optimization(env, ordered_batch, warehouse_node)
-                    route = construct_route_steps(env, vehicle.id, ordered_batch,
-                                                  warehouse_id, adjacency_list)
-                elif config.route_construction == 'hybrid' and \
-                        len(batch) <= config.max_route_size_for_optimal:
-                    ordered_batch = optimal_route_small(env, batch, warehouse_node)
-                    # Apply local search
-                    if config.local_search_method in ['2-opt', 'all']:
-                        ordered_batch = two_opt_optimization(env, ordered_batch, warehouse_node)
-                    route = construct_route_steps(env, vehicle.id, ordered_batch,
-                                                  warehouse_id, adjacency_list)
-                else:
-                    ordered_batch = nearest_neighbor_route(env, batch, warehouse_node,
-                                                           adjacency_list)
-                    # Apply local search
-                    if config.local_search_method in ['2-opt', 'all']:
-                        ordered_batch = two_opt_optimization(env, ordered_batch, warehouse_node)
-                    route = construct_route_steps(env, vehicle.id, ordered_batch,
-                                                  warehouse_id, adjacency_list)
+                route = _construct_batch_route(env, vehicle.id, batch, warehouse_id,
+                                               warehouse_node, adjacency_list, config)
 
                 if route:
                     all_routes.append(route)
                     assigned_orders.update(batch)
-                    used_vehicles.add(vehicle.id)  # Mark vehicle as used
+                    used_vehicles.add(vehicle.id)
                     for order_id in batch:
                         remaining.remove(order_id)
                     vehicle_idx += 1
@@ -2126,6 +2067,47 @@ def improve_solution(solution: Dict[str, Any], env: LogisticsEnvironment,
 # These prioritize fulfillment over cost to minimize the penalty term.
 # ============================================================================
 
+def _check_inventory(warehouse, order) -> bool:
+    """Check if warehouse has full inventory for an order."""
+    return all(
+        warehouse.inventory.get(sku_id, 0) >= qty
+        for sku_id, qty in order.requested_items.items()
+    )
+
+
+def _pack_orders_into_vehicle(env, vehicle, remaining_orders: List[str]) -> List[str]:
+    """Pack as many orders as possible into a vehicle using bin packing.
+
+    Args:
+        env: LogisticsEnvironment instance
+        vehicle: Vehicle object
+        remaining_orders: List of remaining order IDs
+
+    Returns:
+        List of order IDs that fit in the vehicle
+    """
+    batch = []
+    batch_weight = 0.0
+    batch_volume = 0.0
+
+    # Sort remaining orders by size (smallest first) for better bin packing
+    remaining_with_size = [
+        (order_id, *calculate_order_weight_volume(env, order_id))
+        for order_id in remaining_orders
+    ]
+    remaining_with_size.sort(key=lambda x: x[1] + x[2])
+
+    for order_id, w, v in remaining_with_size:
+        # Add small epsilon for floating point tolerance
+        if (batch_weight + w <= vehicle.capacity_weight * 1.001 and
+                batch_volume + v <= vehicle.capacity_volume * 1.001):
+            batch.append(order_id)
+            batch_weight += w
+            batch_volume += v
+
+    return batch
+
+
 def rescue_single_orders(env, unassigned_orders: List[str], adjacency_list: Dict,
                         config: SolverConfig, used_vehicles: set) -> List[Dict]:
     """Final rescue attempt: create single-order routes for critical fulfillment.
@@ -2155,48 +2137,68 @@ def rescue_single_orders(env, unassigned_orders: List[str], adjacency_list: Dict
         min_distance = float('inf')
 
         for warehouse_id, warehouse in env.warehouses.items():
-            # Check if warehouse has inventory (or can source it)
-            has_inventory = all(
-                warehouse.inventory.get(sku_id, 0) >= qty
-                for sku_id, qty in order.requested_items.items()
-            )
+            has_inventory = _check_inventory(warehouse, order)
 
             # Find an UNUSED vehicle that can handle this order
             for vehicle in warehouse.vehicles:
-                # Skip if vehicle already used
-                if vehicle.id in used_vehicles:
+                if vehicle.id in used_vehicles or vehicle.capacity_weight < w or vehicle.capacity_volume < v:
                     continue
 
-                if vehicle.capacity_weight >= w and vehicle.capacity_volume >= v:
-                    # Calculate distance
-                    wh_node = env.nodes[warehouse.location.id]
-                    order_node = env.nodes[order.destination.id]
-                    distance = haversine_distance(wh_node.lat, wh_node.lon,
-                                                 order_node.lat, order_node.lon)
+                # Calculate distance
+                wh_node = env.nodes[warehouse.location.id]
+                order_node = env.nodes[order.destination.id]
+                distance = haversine_distance(wh_node.lat, wh_node.lon, order_node.lat, order_node.lon)
 
-                    # Prefer warehouses with inventory, but accept any if desperate
-                    score = distance if has_inventory else distance + 1000
+                # Prefer warehouses with inventory, but accept any if desperate
+                score = distance if has_inventory else distance + 1000
 
-                    if score < min_distance:
-                        min_distance = score
-                        best_vehicle = vehicle
-                        best_warehouse = warehouse_id
+                if score < min_distance:
+                    min_distance = score
+                    best_vehicle = vehicle
+                    best_warehouse = warehouse_id
 
         if best_vehicle and best_warehouse:
-            # Create single-order route
-            warehouse = env.warehouses[best_warehouse]
-            warehouse_node = warehouse.location.id
-
-            route = construct_route_steps(env, best_vehicle.id, [order_id],
-                                         best_warehouse, adjacency_list)
+            route = construct_route_steps(env, best_vehicle.id, [order_id], best_warehouse, adjacency_list)
             if route:
                 rescue_routes.append(route)
-                used_vehicles.add(best_vehicle.id)  # Mark as used
+                used_vehicles.add(best_vehicle.id)
 
     if rescue_routes:
         print(f"  Single-order rescue: created {len(rescue_routes)} dedicated routes")
 
     return rescue_routes
+
+
+def _try_fit_orders_to_vehicle(env, warehouse, vehicle, remaining_orders: List[str]) -> List[str]:
+    """Try to fit as many orders as possible into a vehicle.
+
+    Args:
+        env: LogisticsEnvironment instance
+        warehouse: Warehouse object
+        vehicle: Vehicle object
+        remaining_orders: List of remaining order IDs
+
+    Returns:
+        List of order IDs that fit in the vehicle
+    """
+    batch = []
+    batch_weight = 0.0
+    batch_volume = 0.0
+
+    for order_id in remaining_orders:
+        order = env.orders[order_id]
+        if not _check_inventory(warehouse, order):
+            continue
+
+        w, v = calculate_order_weight_volume(env, order_id)
+        # Add small epsilon for floating point tolerance
+        if (batch_weight + w <= vehicle.capacity_weight * 1.001 and
+                batch_volume + v <= vehicle.capacity_volume * 1.001):
+            batch.append(order_id)
+            batch_weight += w
+            batch_volume += v
+
+    return batch
 
 
 def rescue_phase(env, unassigned_orders: List[str], adjacency_list: Dict,
@@ -2218,11 +2220,7 @@ def rescue_phase(env, unassigned_orders: List[str], adjacency_list: Dict,
     """
     rescue_routes = []
     remaining = unassigned_orders.copy()
-
-    # Track vehicle usage per trip for multi-trip support
     vehicle_trip_count = defaultdict(int)
-
-    # Try each warehouse - multiple passes for multi-trip
     max_passes = 5 if enable_multi_trip else 1
 
     for pass_num in range(max_passes):
@@ -2234,57 +2232,23 @@ def rescue_phase(env, unassigned_orders: List[str], adjacency_list: Dict,
                 break
 
             warehouse_node = warehouse.location.id
-
-            # For multi-trip: use all vehicles, for single-trip: only unused ones
-            if enable_multi_trip:
-                available_vehicles = warehouse.vehicles
-            else:
-                available_vehicles = [v for v in warehouse.vehicles if v.id not in used_vehicles]
+            available_vehicles = warehouse.vehicles if enable_multi_trip else \
+                [v for v in warehouse.vehicles if v.id not in used_vehicles]
 
             for vehicle in available_vehicles:
                 if not remaining:
                     break
 
-                # Try to fit orders
-                batch = []
-                batch_weight = 0.0
-                batch_volume = 0.0
-
-                # Cache vehicle capacities
-                vehicle_cap_weight = vehicle.capacity_weight
-                vehicle_cap_volume = vehicle.capacity_volume
-
-                for order_id in remaining[:]:
-                    # Check inventory
-                    order = env.orders[order_id]
-                    has_inventory = all(
-                        warehouse.inventory.get(sku_id, 0) >= qty
-                        for sku_id, qty in order.requested_items.items()
-                    )
-
-                    if not has_inventory:
-                        continue
-
-                    w, v = calculate_order_weight_volume(env, order_id)
-                    # Use <= to maximize capacity utilization
-                    # Add small epsilon for floating point tolerance
-                    if (batch_weight + w <= vehicle_cap_weight * 1.001 and
-                            batch_volume + v <= vehicle_cap_volume * 1.001):
-                        batch.append(order_id)
-                        batch_weight += w
-                        batch_volume += v
+                batch = _try_fit_orders_to_vehicle(env, warehouse, vehicle, remaining)
 
                 if batch:
-                    # Construct route
-                    ordered_batch = nearest_neighbor_route(env, batch, warehouse_node,
-                                                           adjacency_list)
-                    route = construct_route_steps(env, vehicle.id, ordered_batch,
-                                                  warehouse_id, adjacency_list)
+                    ordered_batch = nearest_neighbor_route(env, batch, warehouse_node, adjacency_list)
+                    route = construct_route_steps(env, vehicle.id, ordered_batch, warehouse_id, adjacency_list)
 
                     if route:
                         rescue_routes.append(route)
                         vehicle_trip_count[vehicle.id] += 1
-                        used_vehicles.add(vehicle.id)  # Mark vehicle as used
+                        used_vehicles.add(vehicle.id)
                         for order_id in batch:
                             if order_id in remaining:
                                 remaining.remove(order_id)
@@ -2319,12 +2283,10 @@ def calculate_solution_cost(env, routes: List[Dict]) -> float:
         vehicle = env.get_vehicle_by_id(route['vehicle_id'])
         total_cost += vehicle.fixed_cost
 
-        # Calculate distance
-        for i in range(len(route['steps']) - 1):
-            node1 = route['steps'][i]['node_id']
-            node2 = route['steps'][i + 1]['node_id']
-
-            distance = env.get_distance(node1, node2)
+        # Calculate distance cost
+        steps = route['steps']
+        for i in range(len(steps) - 1):
+            distance = env.get_distance(steps[i]['node_id'], steps[i + 1]['node_id'])
             if distance:
                 total_cost += distance * vehicle.cost_per_km
 
@@ -2417,6 +2379,23 @@ def compare_solutions(solution1: Dict[str, Any], solution2: Dict[str, Any]) -> D
 
 
 
+def _compare_by_fulfillment_and_cost(candidate: Dict[str, Any], current: Dict[str, Any]) -> Dict[str, Any]:
+    """Compare solutions by fulfillment rate first, then cost.
+
+    Args:
+        candidate: Candidate solution
+        current: Current solution
+
+    Returns:
+        Better solution
+    """
+    if candidate['fulfillment_rate'] > current['fulfillment_rate']:
+        return candidate
+    elif candidate['fulfillment_rate'] == current['fulfillment_rate']:
+        return candidate if candidate['cost'] < current['cost'] else current
+    return current
+
+
 def select_solution(current: Dict[str, Any], candidate: Dict[str, Any],
                     config: SolverConfig) -> Dict[str, Any]:
     """Select between current and candidate solution.
@@ -2431,40 +2410,23 @@ def select_solution(current: Dict[str, Any], candidate: Dict[str, Any],
     """
     if config.acceptance_criteria == 'greedy':
         # Prioritize fulfillment rate first, then cost
-        # A solution with higher fulfillment is always better
-        if candidate['fulfillment_rate'] > current['fulfillment_rate']:
-            return candidate
-        elif candidate['fulfillment_rate'] == current['fulfillment_rate']:
-            # Same fulfillment, prefer lower cost
-            if candidate['cost'] < current['cost']:
-                return candidate
-            else:
-                return current
-        else:
-            # Lower fulfillment rate
-            # Only accept if cost is significantly better (>10% improvement)
-            cost_improvement = (current['cost'] - candidate['cost']) / max(1, current['cost'])
-            if cost_improvement > 0.1:
-                return candidate
-            else:
-                return current
-
-    elif config.acceptance_criteria == 'threshold':
-        # Accept if within threshold
-        improvement = (current['cost'] - candidate['cost']) / max(1, current['cost'])
-        if improvement > -config.threshold_value:
-            return candidate
-        else:
-            return current
-
-    else:
-        # Default: prioritize fulfillment
         if candidate['fulfillment_rate'] > current['fulfillment_rate']:
             return candidate
         elif candidate['fulfillment_rate'] == current['fulfillment_rate']:
             return candidate if candidate['cost'] < current['cost'] else current
         else:
-            return current
+            # Lower fulfillment rate - only accept if cost is significantly better (>10%)
+            cost_improvement = (current['cost'] - candidate['cost']) / max(1, current['cost'])
+            return candidate if cost_improvement > 0.1 else current
+
+    elif config.acceptance_criteria == 'threshold':
+        # Accept if within threshold
+        improvement = (current['cost'] - candidate['cost']) / max(1, current['cost'])
+        return candidate if improvement > -config.threshold_value else current
+
+    else:
+        # Default: prioritize fulfillment
+        return _compare_by_fulfillment_and_cost(candidate, current)
 
 
 
@@ -2476,6 +2438,25 @@ def select_solution(current: Dict[str, Any], candidate: Dict[str, Any],
 
     calculate_solution_cost, construct_route_steps, two_opt_optimization, perturb_solution, improve_solution, \
     select_solution, initialize_solution, SolverConfig
+
+
+def _is_better(sol1: Dict[str, Any], sol2: Dict[str, Any]) -> bool:
+    """Check if sol1 is better than sol2 (prioritize fulfillment, then cost)."""
+    if sol1['fulfillment_rate'] > sol2['fulfillment_rate']:
+        return True
+    elif sol1['fulfillment_rate'] == sol2['fulfillment_rate']:
+        return sol1['cost'] < sol2['cost']
+    return False
+
+
+def _update_best_solution(candidate: Dict[str, Any], current: Dict[str, Any],
+                          best: Dict[str, Any]) -> bool:
+    """Check if either candidate or current is better than best.
+
+    Returns:
+        True if an improvement was found
+    """
+    return _is_better(candidate, best) or _is_better(current, best)
 
 
 def should_stop(iteration: int, best_solution: Dict[str, Any],
@@ -2578,26 +2559,10 @@ def solve_with_config(env: LogisticsEnvironment, config: SolverConfig,
         solution = select_solution(solution, candidate, config)
 
         # Update best solution
-        improved = False
-
-        def is_better(sol1, sol2):
-            """Check if sol1 is better than sol2 (prioritize fulfillment, then cost)."""
-            if sol1['fulfillment_rate'] > sol2['fulfillment_rate']:
-                return True
-            elif sol1['fulfillment_rate'] == sol2['fulfillment_rate']:
-                return sol1['cost'] < sol2['cost']
-            return False
-
-        # Check if candidate is better than best
-        if is_better(candidate, best_solution):
-            best_solution = candidate.copy()
-            improved = True
-        # Check if current solution is better than best
-        elif is_better(solution, best_solution):
-            best_solution = solution.copy()
-            improved = True
+        improved = _update_best_solution(candidate, solution, best_solution)
 
         if improved:
+            best_solution = candidate.copy() if _is_better(candidate, solution) else solution.copy()
             no_improvement_count = 0
         else:
             no_improvement_count += 1
@@ -2721,8 +2686,7 @@ def my_solver(env: LogisticsEnvironment) -> Dict:
     Returns:
         Solution dict with routes
     """
-    # Clear caches for fresh run
-    global _order_weight_volume_cache
+    # Clear caches for fresh run (cache is in distance.py)
     _order_weight_volume_cache.clear()
 
     print("=" * 70)

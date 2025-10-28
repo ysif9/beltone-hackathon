@@ -17,6 +17,7 @@ import numpy as np
 class KMeans:
     """Custom K-Means clustering implementation that replicates scikit-learn's KMeans interface.
 
+
     This implementation uses numpy for efficient computation and provides the same API
     as sklearn.cluster.KMeans for compatibility with existing code.
     """
