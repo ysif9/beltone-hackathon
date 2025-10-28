@@ -4,10 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > **🏆 Beltone AI Hackathon 2nd Edition**
-> 
+>
 > **🏅14th Place out of 100+ Teams**
-
----
 
 ## 📋 Table of Contents
 
@@ -25,8 +23,6 @@
 - [Documentation](#-documentation)
 - [Team](#-team)
 
----
-
 ## 🎯 Overview
 
 This project implements an advanced **Multi-Warehouse Vehicle Routing Problem (MWVRP)** solver designed to optimize
@@ -43,8 +39,6 @@ parallel route optimization to achieve near-linear scaling on consumer hardware.
 - **Adaptive Strategies**: Automatically adjusts optimization approach based on problem characteristics
 - **Scalable Architecture**: Handles problems ranging from 10 to 100+ orders efficiently
 - **Real-World Constraints**: Respects vehicle capacity (weight & volume), inventory limits, and directed road networks
-
----
 
 ## 🏆 Hackathon Achievement
 
@@ -64,8 +58,6 @@ The competition required participants to optimize delivery routes that balance:
 - ✅ Capacity utilization (weight and volume constraints)
 - ✅ Multi-warehouse pickup coordination
 - ✅ Real-time inventory tracking during routing
-
----
 
 ## 🎯 Problem Statement
 
@@ -100,8 +92,6 @@ Scenario Score = Your Cost + Benchmark Cost × (100 - Your Fulfillment %)
 - Missing fulfillment is heavily penalized
 - Once fulfillment is high, cost efficiency becomes the differentiator
 
----
-
 ## ✨ Key Features
 
 ### 🧠 Intelligent Optimization
@@ -134,8 +124,6 @@ Scenario Score = Your Cost + Benchmark Cost × (100 - Your Fulfillment %)
 - **Validation**: Comprehensive solution validation for connectivity and constraints
 - **Caching**: LRU caches for distance queries to improve performance
 
----
-
 ## 🛠 Technology Stack
 
 ### Core Dependencies
@@ -158,8 +146,6 @@ Scenario Score = Your Cost + Benchmark Cost × (100 - Your Fulfillment %)
 - **Folium**: Geographic route visualization
 - **Plotly**: Performance metrics visualization
 
----
-
 ## 📁 Project Structure
 
 ```
@@ -177,8 +163,6 @@ BeltoneHackathon/
 └── uv.lock                     # Locked dependencies
 
 ```
-
----
 
 ## 🚀 Installation
 
@@ -202,8 +186,6 @@ source .venv/bin/activate  # On Unix/macOS
 # or
 .venv\Scripts\activate  # On Windows
 ```
-
----
 
 ## 💻 Usage
 
@@ -234,8 +216,6 @@ uv run utils/run_scenario_tests.py
 # Compare different solver versions
 uv run utils/compare_solver_results.py
 ```
-
----
 
 ## 🏗 Solver Architecture
 
@@ -308,20 +288,18 @@ else:
     strategy = "optics_parallel"
 ```
 
----
-
 ## 📊 Performance Metrics
 
 ### Solver Performance Analysis
 
 Based on testing across 23 diverse scenarios:
 
-| Solver        | Avg Fulfillment | Avg Cost      | Avg Speed  | Perfect Scores |
-|---------------|-----------------|---------------|------------|----------------|
-| **Solver 40** | **98.07%**      | $4,490.11     | 3.092s     | **13/23**      |
-| **Solver 18** | 83.05%          | **$2,849.81** | 0.434s     | 12/23          |
-| Solver 5      | 81.45%          | $3,099.57     | 0.247s     | 9/23           |
-| Solver 13     | 80.58%          | $3,109.14     | **0.111s** | 7/23           |
+| Solver | Avg Fulfillment | Avg Cost | Avg Speed | Perfect Scores |
+||--|||-|
+| **Solver 40** | **98.07%**      | $4,490.11 | 3.092s | **13/23**      |
+| **Solver 18** | 83.05% | **$2,849.81** | 0.434s | 12/23 |
+| Solver 5 | 81.45% | $3,099.57 | 0.247s | 9/23 |
+| Solver 13 | 80.58% | $3,109.14 | **0.111s** | 7/23 |
 
 ### Solver Highlights
 
@@ -345,8 +323,6 @@ Based on testing across 23 diverse scenarios:
 - 🚀 **Fastest**: 0.111s average execution time
 - 📈 **Best Scalability**: 63% on maximal_complexity (100+ orders)
 - ⚠️ **Trade-off**: Lower fulfillment for speed
-
----
 
 ## 🧪 Testing
 
@@ -386,8 +362,6 @@ All solutions are validated for:
 - ✅ Warehouse pickup/delivery logic
 - ✅ No duplicate vehicle assignments
 
----
-
 ## 📚 Documentation
 
 Comprehensive documentation is available in the `docs/` directory:
@@ -399,8 +373,6 @@ Comprehensive documentation is available in the `docs/` directory:
 - **[requirements.md](docs/requirements.md)**: Original hackathon requirements
 - **[article.md](docs/article.md)**: VRP methodology and research
 
----
-
 ## 👥 Team
 
 **Team Hot Bots**
@@ -410,14 +382,10 @@ Comprehensive documentation is available in the `docs/` directory:
 - Adham Kandil - [@Kandil122](https://github.com/Kandil122)
 - Ahmed Lotfy - [@dark-hunter0](https://github.com/dark-hunter0)
 
----
-
 ## 📄 License
 
 This project was developed for the Beltone AI Hackathon 2nd Edition. Please refer to the hackathon terms and conditions
 for usage rights.
-
----
 
 ## 🙏 Acknowledgments
 
@@ -426,12 +394,8 @@ for usage rights.
 - The **robin-logistics-env** team for the excellent simulation framework
 - All participating teams for the competitive and collaborative spirit
 
----
-
 ## 📞 Contact
 
 For questions or collaboration opportunities, please reach out through the hackathon platform or repository issues.
-
----
 
 **Built with ❤️ by Team Hot Bots**
